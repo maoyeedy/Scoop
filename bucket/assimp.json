@@ -3,6 +3,11 @@
     "description": "Library to import and export 3D model formats",
     "homepage": "https://github.com/assimp/assimp",
     "license": "BSD-3-Clause",
+    "notes": [
+        "This package contains the Assimp runtime DLL, not the Assimp command-line executable.",
+        "Use the DLL in applications that require the matching Windows architecture.",
+        "Headers and import libraries are not included."
+    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/assimp/assimp/releases/download/v6.0.6/windows-x64-v6.0.6.zip",

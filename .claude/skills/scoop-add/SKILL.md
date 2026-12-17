@@ -125,6 +125,17 @@ The `url` field in the manifest body uses **literal** version strings. The `auto
 | Proprietary with terms URL | `{ "identifier": "Proprietary", "url": "https://..." }` |
 | Object form (used in this bucket) | `{ "identifier": "Freeware" }` |
 
+### Non-CLI and DLL Payloads
+
+Do not put DLL-only libraries or runtime payloads in `bin`; `bin` is for executable entry points. Preserve library files under `architecture`/`extract_dir`, then use `notes` to explain:
+
+- that the package has no executable entry point, if true
+- the architecture expected by consuming applications
+- whether headers, import libraries, or another SDK package are required
+- where files must be copied or how an environment variable is configured
+
+Never copy DLLs automatically into an unrelated application directory. Document side-loading or compatibility-library workflows instead of linking the DLL as a binary.
+
 ### Architecture Block
 
 Use `architecture` (with `64bit`/`arm64`/`32bit` keys) when download URLs differ per arch. Use top-level `url`/`hash` when there is only one binary for all architectures.

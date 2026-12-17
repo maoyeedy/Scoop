@@ -52,6 +52,8 @@ Use these instead of manual steps:
 
 **Hashes for new manifests:** Do NOT use `checkhashes.ps1` to fill a hash you do not have. It cannot write one: with a top-level `"hash": ""` (or the key missing) `-Update` falls through to the `architecture` branch, errors on `Get-Member` (Scoop core `checkhashes.ps1:163`) and then on null method calls (`:170-178`), and leaves `hash` as it was, so nothing is fixed. `URLS and hashes count mismatch` (`:91`) is a different case — `url` and `hash` arrays of unequal length. A wrong non-empty hash is rewritten correctly. Seed new hashes with `tools/hashurl.ps1 <url>`.
 
+**Non-CLI and DLL payloads:** Do not add DLL-only libraries or runtime packages to `bin`; `bin` is for executable entry points. Use `notes` to explain how the package is consumed, architecture requirements, and which files or directories users must copy or configure. Never automatically copy a DLL into another application directory. Side-loaded compatibility libraries and plugins are the exception only when the upstream workflow is deterministic and reversible, and must document the copy target.
+
 **`$version` substitution:** Only works in `autoupdate` URLs. Static `url` fields require literal version strings.
 
 **`checkver: "github"` requires a GitHub homepage:** When `checkver` is `"github"`, `homepage` must be `https://github.com/owner/repo` — checkver reads the repo URL from it. A custom project page causes "expects the homepage to be a github repository" errors.
