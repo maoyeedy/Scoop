@@ -633,14 +633,15 @@ Runs every 4 hours via `.github/workflows/excavator.yml`. It calls `checkver * -
 
 When writing a new `autoupdate` block, test it end-to-end:
 
-1. Temporarily set `version` to a lower/older value in the manifest
-2. Run `checkver.ps1 <app> -u` — it should update the version, URL, and hash
+1. Use `tools/provehash.ps1 <app>` to test the committed manifest on a temp copy
+2. It sets hashes to 64 zeros, runs autoupdate, and reports `ok` only if hashes are recomputed as expected
 3. Inspect the resulting JSON: check `url`, `hash`, `extract_dir`
 4. Install directly from local manifest to verify:
    ```powershell
    scoop install bucket\myapp.json
    ```
-5. Restore correct version if the test broke something
+
+The temp copy leaves `bucket/` untouched. Plain `checkver.ps1 <app> -f` can pass without recomputing a hash.
 
 Or use `-f` (force) to re-apply autoupdate without changing version:
 
@@ -659,6 +660,10 @@ Or use `-f` (force) to re-apply autoupdate without changing version:
 ```
 
 Scoop saves the `.exe` but extracts it with 7-Zip. The `#/dl.7z` fragment is the trigger.
+
+### DLL-only and runtime payloads
+
+Do not add DLL-only libraries or runtime packages to `bin`; `bin` is for executable entry points. Preserve the payload with `architecture` and `extract_dir`, then use `notes` to explain architecture requirements, consuming applications, and whether headers or import libraries are required. Never automatically copy a DLL into another application's directory. For compatibility libraries, document the exact copy target instead.
 
 ### Multi-file downloads
 

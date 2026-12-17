@@ -19,7 +19,7 @@ until the user explicitly approves.
 ## Step 1 — Run the audit
 
 ```bash
-pwsh -NoProfile -File C:/Users/jerkl/scoop/buckets/maoyeedy_scoop/tools/audit.ps1
+pwsh -NoProfile -File tools/audit.ps1
 ```
 
 It runs `checkver * -s` (outdated), `checkhashes` (mismatches; downloads every `url`, so it
@@ -98,7 +98,7 @@ mismatched: `checkver -u` first, then `checkhashes -Update` for what is still wr
 Run fixes one at a time, show the output for each. After a fix, re-run the app's checks:
 
 ```bash
-pwsh -NoProfile -File C:/Users/jerkl/scoop/buckets/maoyeedy_scoop/tools/audit.ps1 <app>
+pwsh -NoProfile -File tools/audit.ps1 <app>
 ```
 
 If `checkver -u` fails for an app (e.g., the regex no longer matches), report that it needs

@@ -255,7 +255,7 @@ directive, not part of the HTTP URL), uses Scoop's user agent, and prints lowerc
 (Scoop's default; no prefix needed in `hash`). Pass every arch url for multi-arch manifests:
 
 ```bash
-pwsh -NoProfile -File C:/Users/jerkl/scoop/buckets/maoyeedy_scoop/tools/hashurl.ps1 'https://example.com/v1.2.3/app-x64.exe#/app.exe' 'https://example.com/v1.2.3/app-arm64.exe#/app.exe'
+pwsh -NoProfile -File tools/hashurl.ps1 'https://example.com/v1.2.3/app-x64.exe#/app.exe' 'https://example.com/v1.2.3/app-arm64.exe#/app.exe'
 ```
 
 Key rules:
@@ -269,7 +269,7 @@ Key rules:
 Write the JSON to `bucket/<appname>.json` with the hashes filled in, then format it:
 
 ```powershell
-pwsh -NoProfile -Command "cd 'C:/Users/jerkl/scoop/buckets/maoyeedy_scoop'; .\bin\formatjson.ps1 <appname>"
+pwsh -NoProfile -File bin/formatjson.ps1 <appname>
 ```
 
 `formatjson.ps1` normalizes key ordering and indentation to match the bucket style. It also handles CRLF line endings (required by the repo's `.gitattributes`).
@@ -284,25 +284,25 @@ Run these in order. Each should succeed before moving to the next.
 
 **0. Offline checks** (schema + Key Rules + autoupdate.url reproduces the static url; <1 s):
 ```bash
-pwsh -NoProfile -File C:/Users/jerkl/scoop/buckets/maoyeedy_scoop/tools/audit.ps1 <appname> -Offline
+pwsh -NoProfile -File tools/audit.ps1 <appname> -Offline
 ```
 Fix every `error` row before going on.
 
 **1. Version detection:**
 ```powershell
-pwsh -NoProfile -Command "cd 'C:/Users/jerkl/scoop/buckets/maoyeedy_scoop'; .\bin\checkver.ps1 <appname>"
+pwsh -NoProfile -File bin/checkver.ps1 <appname>
 ```
 Expected: prints `<appname>: <version>` with no errors.
 
 If it fails, enable debug output to see exactly what URL was fetched and what regex matched:
 ```powershell
-pwsh -NoProfile -Command "scoop config debug `$true; cd 'C:/Users/jerkl/scoop/buckets/maoyeedy_scoop'; .\bin\checkver.ps1 <appname>"
+pwsh -NoProfile -Command "scoop config debug `$true; .\bin\checkver.ps1 <appname>"
 ```
 Then re-probe the source to see what changed, and fix the `checkver` block.
 
 **2. Autoupdate hash proof:**
 ```bash
-pwsh -NoProfile -File C:/Users/jerkl/scoop/buckets/maoyeedy_scoop/tools/provehash.ps1 <appname>
+pwsh -NoProfile -File tools/provehash.ps1 <appname>
 ```
 On a temp copy it sets every hash to 64 zeros, empties `SCOOP_CACHE`, runs `checkver -u -f`, and compares the result with your committed hash; `bucket/` is untouched. `ok` proves the autoupdate url and hash path. `not-computed` means `autoupdate.url` is missing or the hash extraction found nothing (log path in the row); `differs` means your seeded hash is wrong or the artifact changed. Plain `checkver -f` proves nothing here: with the correct hash in place it rewrites the same value.
 
@@ -320,8 +320,8 @@ scoop uninstall <appname>
 ## Step 8 — Commit
 
 ```bash
-git -C "C:/Users/jerkl/scoop/buckets/maoyeedy_scoop" add bucket/<appname>.json
-git -C "C:/Users/jerkl/scoop/buckets/maoyeedy_scoop" commit -m "Add <appname>"
+git add bucket/<appname>.json
+git commit -m "Add <appname>"
 ```
 
 Commit message format for new manifests: `Add <appname>` (matches repo history: `Add toasty`, `Add fetch`, `Add code2prompt`).

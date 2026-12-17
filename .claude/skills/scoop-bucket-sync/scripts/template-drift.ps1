@@ -12,19 +12,22 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $TemplateDir = 'C:/Users/jerkl/AppData/Local/Temp/opencode/scoop-template',
+    [string] $TemplateDir = (Join-Path $env:LOCALAPPDATA 'Temp/opencode/scoop-template'),
     [string] $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 )
 
 $templateRepo = 'https://github.com/ScoopInstaller/BucketTemplate.git'
 $manifestDirs = '^(bucket|deprecated)/'
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $TemplateDir) | Out-Null
 
 if (Test-Path -LiteralPath (Join-Path $TemplateDir '.git')) {
     git -C $TemplateDir fetch --depth 1 --quiet origin HEAD
     git -C $TemplateDir reset --hard --quiet FETCH_HEAD
 }
 else {
+    if (Test-Path -LiteralPath $TemplateDir) { Remove-Item -LiteralPath $TemplateDir -Recurse -Force }
     git clone --depth 1 --quiet $templateRepo $TemplateDir
+    if ($LASTEXITCODE -ne 0) { throw "Could not clone BucketTemplate; verify network and git access." }
 }
 
 Write-Host "repo:     $RepoRoot"

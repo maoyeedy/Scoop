@@ -13,7 +13,7 @@ Establish what upstream changed, report the drift, and apply only the parts that
 pwsh -NoProfile -File .claude/skills/scoop-bucket-sync/scripts/template-drift.ps1
 ```
 
-It refreshes a shallow clone in `C:/Users/jerkl/AppData/Local/Temp/opencode/scoop-template`, prints the template's HEAD commit, then lists template files that are `Missing` or `Differs` here plus repo files the template lacks (`Extra`), then a unified diff per differing file. It compares tracked files only, so untracked scratch such as `repomix-output.xml` stays out of the report, and `bucket/`/`deprecated/` are excluded as ours. Read the template HEAD commit subject too: it states upstream's current policy (for example `ci: use pinned actions`), which explains why a given diff exists.
+It refreshes a shallow clone in the platform temp directory at `opencode/scoop-template`, prints the template's HEAD commit, then lists template files that are `Missing` or `Differs` here plus repo files the template lacks (`Extra`), then a unified diff per differing file. It compares tracked files only, so untracked scratch such as `repomix-output.xml` stays out of the report, and `bucket/`/`deprecated/` are excluded as ours. Read the template HEAD commit subject too: it states upstream's current policy (for example `ci: use pinned actions`), which explains why a given diff exists.
 
 Keep committed helpers in PowerShell: Scoop's Pester style test requires CRLF in every non-YAML file, and a bash script with CRLF breaks subtly (the drift filter stops matching and leaks `bucket/` lines), so a `.sh` helper cannot satisfy both.
 
