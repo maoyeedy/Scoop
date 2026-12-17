@@ -26,6 +26,7 @@ These leftovers are expected and must not be "fixed":
 | `.gitignore`, `README.md` | Bucket-specific content. |
 | no `bucket/app-name.json.template` | `scoop-add` covers manifest creation. |
 | no `deprecated/.gitkeep` | The directory has real manifests. |
+| no `.vscode/` | Editor settings deleted deliberately (`8597895`); the template's extension recommendations and PowerShell formatting settings are not wanted here. |
 | extra `docs/`, `CLAUDE.md`, `.claude/`, `tools/`, `repomix-output.xml` | Repo-local. `tools/` holds this bucket's own maintenance scripts, kept out of `bin/` so `bin/` stays a pure template copy. `repomix-output.xml` is gitignored; "Only in" is not drift. `deprecated/scripts/` is excluded with `deprecated/`. |
 
 A difference earns a row here only if it carries a repo-specific value or guards a failure the template cannot catch for this bucket; otherwise take the template. An Excavator guard against `"hash": ""` was considered and rejected: the schema test in `bin/test.ps1` already fails on it, so the drift would buy nothing.
