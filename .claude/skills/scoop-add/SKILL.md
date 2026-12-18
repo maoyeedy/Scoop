@@ -1,12 +1,11 @@
 ---
 name: scoop-add
 description: >
-  Create new Scoop bucket manifests from scratch. Use this skill whenever the user wants
-  to add a new app to the bucket, create a manifest for a new app, package something for
-  Scoop, or says things like "add <app> to the bucket", "create manifest for <app>",
-  "add bucket for <url>", "new entry for <app>", "package <app> for scoop". Covers GitHub
-  releases, CDN downloads, and custom version sources. Always probe the source first, then
-  build the manifest incrementally. Use even if the user just pastes a GitHub URL.
+  Create new Scoop bucket manifests from scratch, covering GitHub releases, CDN downloads,
+  custom version sources, release-service channels, and projects without releases. Use this
+  skill whenever the user wants to add an app, create a manifest, package something for Scoop,
+  add a bucket entry for a URL, or pastes a GitHub, download, or install-script URL, including
+  irm ... | iex commands; always probe the source first and build the manifest incrementally.
 ---
 
 # Create Scoop Bucket Manifest
@@ -32,6 +31,10 @@ For GitHub URLs, extract `owner/repo` immediately — you'll use it in every `gh
 
 Always probe before writing any JSON. Never guess URL patterns.
 
+### Pasted install scripts
+
+When the user pastes `irm <url> | iex`, `iex (irm <url>)`, or a similar command, do not execute it. Download the script to a temporary file and inspect it with the file tools. Extract artifact URLs, version metadata, and checksums from the text; never pipe remote content into `iex` or `Invoke-Expression` while creating a manifest.
+
 ### GitHub repos
 
 ```bash
@@ -43,6 +46,8 @@ From these outputs, capture:
 - `homepage`, `description`, `license` (use `spdxId`; `null` → check for a LICENSE file; if none → `"Freeware"`)
 - `version`: strip any leading `v` from the tag (e.g., `v0.6` → `"0.6"`)
 - Windows asset filenames — identify which are for 64bit/arm64/32bit and note exact names
+
+If `releases/latest` returns 404, query the release list and tags instead. Look for a release-service/channel JSON or stable download alias referenced by the install script; do not force `checkver: "github"` when no release exists.
 
 ### JSON API
 
@@ -88,6 +93,15 @@ Based on what you found, pick one:
 - If the object is public, use it directly (`.../UU-$version.exe#/dl.7z`) and keep `checkver` on the official page
 - Capture a changing path segment as a named group, but keep the version as the first unnamed group
 - Example: `uu.json`
+
+**Pattern E -- Release-service channel JSON (including no GitHub releases)**
+- Use when a channel JSON provides `release.version`, target `url` and `sha256`, and a stable download alias exists.
+- Read the version with `checkver.jp` at `$.release.version`.
+- Use `autoupdate.hash` with `mode: "json"` and a JSONPath to the target's `sha256`; bracket notation handles target keys containing hyphens.
+- Keep `url` and `autoupdate.url` on the stable alias when possible, avoiding content-addressed path variables.
+- If GUI and CLI use different channel JSON files, create separate manifests.
+- If no trackable version exists, omit `checkver`/`autoupdate` and explain why in `##`.
+- Examples: `darkline.json`, `darkline-cli.json`
 
 ---
 
@@ -310,7 +324,7 @@ On a temp copy it sets every hash to 64 zeros, empties `SCOOP_CACHE`, runs `chec
 ```powershell
 scoop install 'C:\Users\jerkl\scoop\buckets\maoyeedy_scoop\bucket\<appname>.json'
 ```
-Then verify the app runs (`<appname> --version` or similar). Uninstall when done:
+Then verify the app runs (`<appname> --version` or similar). Uninstall when done unless the user wants the package kept installed:
 ```powershell
 scoop uninstall <appname>
 ```
@@ -356,3 +370,4 @@ Commit message format for new manifests: `Add <appname>` (matches repo history: 
 - Pattern A (GitHub): `bucket/fetch.json`, `bucket/toasty.json`, `bucket/spicetify.json`, `bucket/editorconfig-checker.json`
 - Pattern B (CDN): `bucket/feishu.json`, `bucket/uu.json`, `bucket/leigod.json`, `bucket/baidu-netdisk.json`
 - Pattern C (Mirror): `bucket/blender-aliyun.json`
+- Pattern E (Release-service channel): `bucket/darkline.json`, `bucket/darkline-cli.json`

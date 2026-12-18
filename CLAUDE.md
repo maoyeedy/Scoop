@@ -44,6 +44,12 @@ Use these instead of manual steps:
 
 **Shell:** Use `pwsh -NoProfile` for Scoop scripts, never `powershell`: a `powershell` started from this session inherits pwsh's `PSModulePath`, PS7's `Microsoft.PowerShell.Utility` shadows the 5.1 one, and `Get-FileHash` disappears. 5.1 itself is fine (CI's 5.1 leg is unaffected). Use `git -C <repo-root>` instead of `cd` for git commands.
 
+**Pasted install commands:** Treat `irm ... | iex`, `iex (irm ...)`, and similar remote-script pipes as source text, not commands to execute. Download the script to a temporary file and inspect it first; extract artifact URLs, versions, and checksums. Never pipe remote content into `iex` or `Invoke-Expression` while creating a manifest.
+
+**No GitHub releases:** Do not assume `checkver: "github"` or a latest release exists. Inspect releases, tags, and any release-service/channel JSON. If a channel supplies a version, target URLs, and SHA256, use JSONPath `checkver` with `autoupdate.hash` `mode: "json"`; if no trackable version exists, omit `checkver`/`autoupdate` and explain why in `##`.
+
+**Separate artifact feeds:** When GUI and CLI artifacts use different release feeds, use separate manifests instead of combining incompatible `checkver`/`autoupdate` sources.
+
 **Manifest scripts must run on 5.1:** tooling runs in pwsh (Excavator does too), but `pre_install`/`installer`/`post_install`/`uninstaller` run in the user's shell, which is 5.1 when pwsh is absent. No PS7-only syntax (`??`, `?:`, `&&`, `||`, `-Parallel`). To test under 5.1 from here: `env -u PSModulePath powershell -NoProfile`.
 
 **`file:line` refs** below and in `.claude/skills/` point at Scoop core master `e6aa3b36` (2026-09-30). Re-check them before relying on them after a Scoop update.
@@ -135,4 +141,5 @@ For the full schema and all options, see [`docs/scoop-manifest-reference.md`](do
 |---|---|---|
 | GitHub release | `fetch.json`, `toasty.json`, `spicetify.json` | `fetch.json` is plain `"checkver": "github"`; `spicetify.json` needs the `{"github": "<url>"}` form (homepage is not the repo); `toasty.json` uses `checkver.script` |
 | CDN + named captures | `feishu.json`, `uu.json`, `leigod.json` | `$matchXxx` in autoupdate for non-version tokens |
+| Release-service channel JSON | `darkline.json`, `darkline-cli.json` | JSONPath version and hash; stable redirect URLs avoid content-addressed paths |
 | Mirror/derived URL | `blender-aliyun.json` | Version from official source, download from mirror |
