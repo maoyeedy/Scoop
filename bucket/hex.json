@@ -26,6 +26,14 @@
         }
     },
     "bin": "hex.com",
+    "shortcuts": [
+        [
+            "hex.exe",
+            "Hex",
+            "",
+            "hex.exe"
+        ]
+    ],
     "checkver": "github",
     "autoupdate": {
         "architecture": {
