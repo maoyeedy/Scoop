@@ -28,8 +28,8 @@
         ]
     ],
     "persist": "portable_config",
-    "post_install": "& \"$dir\\mpv.exe\" --register",
-    "pre_uninstall": "& \"$(currentdir $app $global)\\mpv.exe\" --unregister",
+    "post_install": "Start-Process -FilePath \"$dir\\mpv.exe\" -ArgumentList \"--register\" -Wait",
+    "pre_uninstall": "Start-Process -FilePath \"$(currentdir $app $global)\\mpv.exe\" -ArgumentList \"--unregister\" -Wait",
     "checkver": {
         "github": "https://github.com/mpv-player/mpv"
     },
