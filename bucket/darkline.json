@@ -1,12 +1,12 @@
 {
-    "version": "0.0.0-dev-330",
+    "version": "1.1.2",
     "description": "Darkline: a free, native PDF reader and editor",
     "homepage": "https://anoma.ly/darkline",
     "license": {
         "identifier": "Freeware"
     },
-    "url": "https://anoma.ly/release/darkline/desktop/dev/windows-x64-portable#/darkline.exe",
-    "hash": "b5e5555fad9b0a549499f21e3d7bfdeff58c6e5c884f798fa996e8dd337b1849",
+    "url": "https://github.com/anomalyco/darkline/releases/download/v1.1.2/darkline-1.1.2-windows-x64-portable.exe#/darkline.exe",
+    "hash": "5c51c71e154ba9b5a396c92d7924ab9659c42812738d1c91a2f9ad1af1ba7ee8",
     "shortcuts": [
         [
             "darkline.exe",
@@ -18,15 +18,14 @@
     "post_install": "New-Item -ItemType File -Path (Join-Path $dir 'portable.txt') -Force | Out-Null",
     "notes": "Desktop app only; the separate darkline CLI is not included in the portable artifact.",
     "checkver": {
-        "url": "https://anoma.ly/release/darkline/desktop/dev.json",
-        "jp": "$.release.version"
+        "github": "https://github.com/anomalyco/darkline"
     },
     "autoupdate": {
-        "url": "https://anoma.ly/release/darkline/desktop/dev/windows-x64-portable#/darkline.exe",
+        "url": "https://github.com/anomalyco/darkline/releases/download/v$version/darkline-$version-windows-x64-portable.exe#/darkline.exe",
         "hash": {
             "mode": "json",
-            "url": "https://anoma.ly/release/darkline/desktop/dev.json",
-            "jp": "$.release.targets['windows-x64-portable'].sha256"
+            "url": "https://api.github.com/repos/anomalyco/darkline/releases/latest",
+            "jp": "$..assets[?(@.name=='darkline-$version-windows-x64-portable.exe')].digest"
         }
     }
 }
