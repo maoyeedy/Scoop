@@ -1,11 +1,11 @@
 ---
 name: scoop-add
 description: >
-  Create new Scoop bucket manifests from scratch, covering GitHub releases, CDN downloads,
-  custom version sources, release-service channels, and projects without releases. Use this
-  skill whenever the user wants to add an app, create a manifest, package something for Scoop,
-  add a bucket entry for a URL, or pastes a GitHub, download, or install-script URL, including
-  irm ... | iex commands; always probe the source first and build the manifest incrementally.
+  Create Scoop bucket manifests from scratch, including GitHub releases, CDN downloads, custom
+  version sources, release-service channels, non-portable setup installers, and projects without
+  releases. Use when adding or updating an app manifest, packaging for Scoop, adding a bucket
+  entry for a URL, or handling a GitHub, download, or install-script URL, including irm ... | iex
+  commands and -np non-portable packages; always probe the source first and build incrementally.
 ---
 
 # Create Scoop Bucket Manifest
@@ -49,19 +49,9 @@ From these outputs, capture:
 
 If `releases/latest` returns 404, query the release list and tags instead. Look for a release-service/channel JSON or stable download alias referenced by the install script; do not force `checkver: "github"` when no release exists.
 
-### JSON API
+### JSON and HTML sources
 
-```bash
-curl -s "https://example.com/api/versions.json" | jq .
-```
-
-Find the field that contains the version string and the download URL.
-
-### HTML page
-
-```bash
-curl -s "https://example.com/download" | htmlq "a[href*='.exe']" --attribute href
-```
+Inspect the response and identify fields or links containing the version, download URL, and checksum. Do not guess field names or URL patterns.
 
 ---
 
@@ -102,6 +92,16 @@ Based on what you found, pick one:
 - If GUI and CLI use different channel JSON files, create separate manifests.
 - If no trackable version exists, omit `checkver`/`autoupdate` and explain why in `##`.
 - Examples: `darkline.json`, `darkline-cli.json`
+
+### Pattern F - Non-portable setup installer
+
+- Use the `-np` filename suffix for setup or MSI installers that install outside Scoop or register system state.
+- Inspect upstream installer source or its release install script for exact silent install and uninstall arguments; do not launch a GUI to discover flags.
+- Prefer a stable per-user install root. Never register file associations against a versioned Scoop directory or shim.
+- When setup registers the Start menu shortcut, CLI PATH, or PDF handler, avoid duplicating them in the manifest.
+- Windows default-app changes require the system UI; never edit `UserChoice` directly.
+- Keep installer and uninstaller scripts PowerShell 5.1-compatible and check process exit codes.
+- Example: `darkline-np.json`.
 
 ---
 
@@ -157,17 +157,17 @@ Use `architecture` (with `64bit`/`arm64`/`32bit` keys) when download URLs differ
 ```json
 // Single binary (top-level)
 "url": "https://example.com/app.exe#/app.exe",
-"hash": "abc123..."
+"hash": "<real-sha256>"
 
 // Multiple binaries (architecture block)
 "architecture": {
     "64bit": {
         "url": "https://example.com/app-x64.exe#/app.exe",
-        "hash": "abc123..."
+        "hash": "<real-sha256>"
     },
     "arm64": {
         "url": "https://example.com/app-arm64.exe#/app.exe",
-        "hash": "def456..."
+        "hash": "<real-sha256>"
     }
 }
 ```
@@ -183,11 +183,11 @@ Use `architecture` (with `64bit`/`arm64`/`32bit` keys) when download URLs differ
     "architecture": {
         "64bit": {
             "url": "https://github.com/owner/repo/releases/download/v1.2.3/app-x64.exe#/app.exe",
-            "hash": ""
+            "hash": "<real-sha256>"
         },
         "arm64": {
             "url": "https://github.com/owner/repo/releases/download/v1.2.3/app-arm64.exe#/app.exe",
-            "hash": ""
+            "hash": "<real-sha256>"
         }
     },
     "bin": "app.exe",
@@ -216,7 +216,7 @@ For a zip archive (no rename needed):
 For a single `.exe` (no architecture split):
 ```json
 "url": "https://github.com/owner/repo/releases/download/v1.2.3/app.exe#/app.exe",
-"hash": "",
+"hash": "<real-sha256>",
 "bin": "app.exe",
 "checkver": "github",
 "autoupdate": {
@@ -235,7 +235,7 @@ The key insight: named capture groups in `checkver.regex` become `$matchGroupNam
     "homepage": "https://example.com/",
     "license": { "identifier": "Freeware" },
     "url": "https://cdn.example.com/<literal-id>/App-<literal-arch>-7.65.8.exe#/dl.7z",
-    "hash": "",
+    "hash": "<real-sha256>",
     "checkver": {
         "url": "https://example.com/api/versions",
         "jp": "$.versions.Windows.download_link",
@@ -273,7 +273,9 @@ pwsh -NoProfile -File tools/hashurl.ps1 'https://example.com/v1.2.3/app-x64.exe#
 ```
 
 Key rules:
+
 - If the source provides a checksum file (e.g., `SHA256SUMS`), verify against it as a sanity check, and point `autoupdate.hash` at it (`url` + `regex`/`jp`) instead of `mode: download`: a vendor checksum proves what the vendor published, a computed one only what the CDN served
+- For GitHub releases, prefer `autoupdate.hash` with `mode: "json"` and a JSONPath to the asset's `.digest`; this avoids downloading the artifact just to hash it
 - **Seed a real hash, never `""`:** Scoop only autoupdates a top-level hash that is already non-empty (`Update-ManifestProperty`), so an empty hash is permanent. If you must hash by download, give `autoupdate` its own version-less `url` — without it Scoop has nothing to download and writes `""` while exiting 0.
 
 ---
@@ -296,10 +298,14 @@ If upstream has no trackable version, omit `checkver`/`autoupdate` and say why i
 
 Run these in order. Each should succeed before moving to the next.
 
-**0. Offline checks** (schema + Key Rules + autoupdate.url reproduces the static url; <1 s):
+**0. Offline checks** (schema, Key Rules, and autoupdate URL consistency):
+
 ```bash
+pwsh -NoProfile -File tools/lint.ps1 <appname>
+pwsh -NoProfile -File tools/checkautoupdate.ps1 <appname>
 pwsh -NoProfile -File tools/audit.ps1 <appname> -Offline
 ```
+
 Fix every `error` row before going on.
 
 **1. Version detection:**
@@ -308,11 +314,7 @@ pwsh -NoProfile -File bin/checkver.ps1 <appname>
 ```
 Expected: prints `<appname>: <version>` with no errors.
 
-If it fails, enable debug output to see exactly what URL was fetched and what regex matched:
-```powershell
-pwsh -NoProfile -Command "scoop config debug `$true; .\bin\checkver.ps1 <appname>"
-```
-Then re-probe the source to see what changed, and fix the `checkver` block.
+If it fails, re-probe the source and inspect the `checkver` URL, JSONPath, and regex for changed fields.
 
 **2. Autoupdate hash proof:**
 ```bash
@@ -321,24 +323,18 @@ pwsh -NoProfile -File tools/provehash.ps1 <appname>
 On a temp copy it sets every hash to 64 zeros, empties `SCOOP_CACHE`, runs `checkver -u -f`, and compares the result with your committed hash; `bucket/` is untouched. `ok` proves the autoupdate url and hash path. `not-computed` means `autoupdate.url` is missing or the hash extraction found nothing (log path in the row); `differs` means your seeded hash is wrong or the artifact changed. Plain `checkver -f` proves nothing here: with the correct hash in place it rewrites the same value.
 
 **3. Install test:**
+
 ```powershell
-scoop install 'C:\Users\jerkl\scoop\buckets\maoyeedy_scoop\bucket\<appname>.json'
+scoop install 'bucket/<appname>.json'
 ```
-Then verify the app runs (`<appname> --version` or similar). Uninstall when done unless the user wants the package kept installed:
-```powershell
-scoop uninstall <appname>
-```
+
+Then verify the app runs (`<appname> --version` or similar). For `-np` packages, also verify the stable install location and any Start menu, PATH, or file-association registrations. Uninstall test packages when done unless the user wants them kept.
 
 ---
 
 ## Step 8 — Commit
 
-```bash
-git add bucket/<appname>.json
-git commit -m "Add <appname>"
-```
-
-Commit message format for new manifests: `Add <appname>` (matches repo history: `Add toasty`, `Add fetch`, `Add code2prompt`).
+Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` for an update. Stage only the manifest and any intentional skill or documentation changes.
 
 ---
 
@@ -358,7 +354,6 @@ Commit message format for new manifests: `Add <appname>` (matches repo history: 
 | Hashing a signed/rotating landing page | Hash changes on every request, installs fail | Hash the artifact, not the page: point `url` at the public CDN object (Pattern D) |
 | `powershell` instead of `pwsh` | `Get-FileHash` not recognized (inherited `PSModulePath` puts PS7's Utility module first) | Always use `pwsh -NoProfile` |
 | No `extract_dir` for zips with a root folder | App files scattered or not found | Check zip structure with `7z l <file>.zip`; add `extract_dir` matching the folder name |
-| `cd` in bash commands | Wrong working directory | Use `git -C <path>` for git; `pwsh -NoProfile -Command "cd '...'; ..."` for pwsh scripts |
 
 ---
 
@@ -367,7 +362,9 @@ Commit message format for new manifests: `Add <appname>` (matches repo history: 
 **Full schema:** `docs/scoop-manifest-reference.md` — covers all fields, all `checkver` strategies, all hash modes, all variables, and advanced patterns.
 
 **Example manifests by pattern:**
+
 - Pattern A (GitHub): `bucket/fetch.json`, `bucket/toasty.json`, `bucket/spicetify.json`, `bucket/editorconfig-checker.json`
 - Pattern B (CDN): `bucket/feishu.json`, `bucket/uu.json`, `bucket/leigod.json`, `bucket/baidu-netdisk.json`
 - Pattern C (Mirror): `bucket/blender-aliyun.json`
 - Pattern E (Release-service channel): `bucket/darkline.json`, `bucket/darkline-cli.json`
+- Pattern F (Non-portable setup): `bucket/darkline-np.json`
