@@ -1,12 +1,12 @@
 {
-    "version": "1.5.19",
+    "version": "1.5.22",
     "description": "Darkline: a free, native PDF reader and editor",
     "homepage": "https://anoma.ly/darkline",
     "license": {
         "identifier": "Freeware"
     },
-    "url": "https://github.com/anomalyco/darkline/releases/download/v1.5.19/darkline-1.5.19-windows-x64-portable.exe#/darkline.exe",
-    "hash": "a17a43996c9464bff59c9e4687c143b82aea4840183286f353b6fd5a712ff0cb",
+    "url": "https://github.com/anomalyco/darkline/releases/download/v1.5.22/darkline-1.5.22-windows-x64-portable.exe#/darkline.exe",
+    "hash": "96383f269644dfb4fd63f482341dcd21bbc4af735fc5fefb1e6d11e187501426",
     "shortcuts": [
         [
             "darkline.exe",
