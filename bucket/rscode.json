@@ -1,5 +1,5 @@
 {
-    "version": "1.151.0.5",
+    "version": "1.151.0.6",
     "description": "Visual Studio Code, rebuilt in Rust",
     "homepage": "https://github.com/rokartur/rscode",
     "license": "Apache-2.0",
@@ -8,8 +8,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/rokartur/rscode/releases/download/v1.151.0.5/RSCode-1.151.0.5-win32-x64.zip",
-            "hash": "bda955378a8b51e3e4481ce4b23425f1699152d5098457753d9d64132aff39f8"
+            "url": "https://github.com/rokartur/rscode/releases/download/v1.151.0.6/RSCode-1.151.0.6-win32-x64.zip",
+            "hash": "837ab9af31c6e8f5157879b7ec904e8b88bcd01a4453ccdedb986e0ab5675143"
         }
     },
     "bin": "bin/rscode.cmd",
