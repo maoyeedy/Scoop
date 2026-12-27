@@ -9,7 +9,7 @@
     "bin": [
         [
             "GoldenDict.exe",
-            "goldendict-ng.exe"
+            "goldendict-ng"
         ]
     ],
     "shortcuts": [

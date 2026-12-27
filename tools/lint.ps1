@@ -45,6 +45,12 @@ $results = foreach ($m in Get-BucketManifest $App $Dir) {
         & $issue error schema "$($last.Groups[1].Value) (line $([Regex]::Match($text, '\.json:(\d+):').Groups[1].Value))"
     }
 
+    foreach ($bin in @($json.bin) + @($json.autoupdate.bin) + @($json.architecture.PSObject.Properties.Value | ForEach-Object { $_.bin })) {
+        if ($bin -is [Array] -and $bin.Count -ge 2 -and $bin[1] -match '\.(exe|com|bat|cmd|ps1)$') {
+            & $issue warn bin-alias-ext "bin alias '$($bin[1])' has an extension: Scoop creates $<name>.exe, which PATH won't resolve; use '$($bin[1] -replace '\.[^.]+$', '')'"
+        }
+    }
+
     foreach ($slot in Get-UrlSlot $json) {
         $where = if ($slot.Arch) { "architecture.$($slot.Arch)" } else { 'top level' }
         if ($slot.Hash.Count -lt $slot.Url.Count -or @($slot.Hash | Where-Object { !$_ }).Count) {

@@ -53,6 +53,37 @@ If `releases/latest` returns 404, query the release list and tags instead. Look 
 
 Inspect the response and identify fields or links containing the version, download URL, and checksum. Do not guess field names or URL patterns.
 
+### Inspecting a large ZIP without downloading it
+
+To decide `extract_dir` and `bin`, you only need the ZIP central directory, which sits at the
+end of the file. Read the last ~1.5 MB with an HTTP `Range` request instead of pulling a
+400 MB artifact (this takes ~1 second and works on servers that support byte ranges, e.g.
+`download.blender.org`):
+
+```python
+import urllib.request, struct
+url = 'https://example.org/app-1.2.3-windows-x64.zip'
+r = urllib.request.urlopen(url, timeout=30)
+total = int(r.headers['Content-Length']); r.close()
+req = urllib.request.Request(url, headers={'Range': f'bytes={total-1500000}-{total-1}'})
+r = urllib.request.urlopen(req, timeout=60); data = r.read()
+start = int(r.headers['Content-Range'].split()[1].split('-')[0])
+i = data.rfind(b'PK\x05\x06')                    # End of Central Directory record
+cd_size, cd_off = struct.unpack_from('<II', data, i + 12)
+cd = data[cd_off - start : cd_off - start + cd_size]
+p, names = 0, []
+while p < len(cd):
+    nlen, elen, clen = struct.unpack_from('<HHH', cd, p + 28)
+    names.append(cd[p + 46 : p + 46 + nlen].decode('utf-8', 'replace'))
+    p += 46 + nlen + elen + clen
+print(sorted({n.split('/')[0].rstrip('/') for n in names}))  # root folder -> extract_dir
+print([n for n in names if n.count('/') == 1])               # top-level exes -> bin
+```
+
+Do **not** use `Net.Webclient.DownloadData` in `pwsh` to probe a big artifact just to read a
+checksum or header -- it buffers the whole download and can appear to hang. Prefer the vendor
+`.sha256`/`.digest` file (a few hundred bytes) or a ranged read.
+
 ---
 
 ## Step 3 — Select Manifest Pattern
@@ -129,6 +160,45 @@ The `url` field in the manifest body uses **literal** version strings. The `auto
 | `#/name.exe` | Rename the downloaded file | Single `.exe` releases with unstable filenames |
 | `#/dl.7z` | Extract the `.exe` as a 7z archive | Installer `.exe` files that would trigger UAC/registry changes |
 | `#/dl.exe` | Rename to `.exe`, then use `installer.script` | Nested archives (e.g., leigod: .exe → .rdata → files) |
+
+### `bin` aliases and avoiding PATH collisions
+
+`bin` entries are `[target, alias]` pairs. The **alias is the literal command name in PATH**
+(without `.exe`), resolved by Windows `PATHEXT`:
+
+```json
+"bin": [
+    ["blender.exe", "blender"],
+    ["blender-launcher.exe", "blender-lts-launcher"]
+]
+```
+
+`["blender.exe", "blender.exe"]` creates `blender.exe.exe` in `~/scoop/shims`; Windows
+will never find `blender` on PATH. A plain string `"blender.exe"` shims the name without
+extension (`blender`), which is fine.
+
+When multiple manifests ship the same upstream executable (e.g. `blender` stable and
+`blender-lts-5.2`, or Node LTS vs current), Scoop has **no priority setting**:
+`warn_on_overwrite` (`lib/core.ps1`) renames the previous shim to `<name>.<app>` and prints
+`WARN Overwriting shim`. The last installed/updated app wins the generic name, and upgrades
+can flip it silently. Choose deliberately:
+
+- **One canonical app owns the generic name** (`blender`), other branches expose only suffixed aliases (`blender-lts-launcher`). This is the safest choice for agents/tools that hardcode `blender --background ...`.
+- **Accept last-install-wins** and document it in `notes`, when users are expected to switch actively.
+- Avoid shipping the generic name in two manifests at all unless you want that churn; do not try to work around it with `env_set`/PATH hacks.
+
+Uninstalling a manifest whose shim was renamed leaves the `.shim.<app>` fragments behind;
+clean `~/scoop/shims` manually if you switch back and forth during testing.
+
+### Checkver version ordering (lexicographic vs numeric)
+
+`checkver.regex` + `reverse: true` picks the last *string* match. That works for `5.2.6`
+vs `5.2.5`, but breaks once a component reaches two digits (`5.2.10` sorts before `5.2.9`).
+For directory listings with many patch releases, use a short `checkver.script` that parses
+`[version]` and picks the highest `>= [version]$expected_ver`, then outputs
+`"{0}.{1}.{2}" -f $pick.Major, $pick.Minor, $pick.Build`: numeric ordering, no branch
+jumping (e.g. 5.2 LTS stays on 5.2.x), and no `5.2` vs `5.2.0` formatting surprises.
+Remember `checkver.url` must resolve successfully -- on download failure the script never runs.
 
 ### License Field
 
@@ -325,10 +395,28 @@ On a temp copy it sets every hash to 64 zeros, empties `SCOOP_CACHE`, runs `chec
 **3. Install test:**
 
 ```powershell
-scoop install 'bucket/<appname>.json'
+scoop install "$(pwd)/bucket/<appname>.json"
 ```
 
-Then verify the app runs (`<appname> --version` or similar). For `-np` packages, also verify the stable install location and any Start menu, PATH, or file-association registrations. Uninstall test packages when done unless the user wants them kept.
+Use an **absolute path** -- a relative `bucket/<app>.json` is parsed as a bucket name by
+Scoop (`WARN Bucket 'bucket' not added`).
+
+Then run this checklist (do not trust `Creating shim for ...` alone):
+
+```powershell
+scoop prefix <appname>                         # actual install path / current junction
+Get-Command <alias>, <appname> -ErrorAction SilentlyContinue | Select-Object Name, Source
+Get-Content ~/scoop/shims/<alias>.shim         # must point at the installed file
+<alias> --version                              # app really runs via PATH
+Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter "*<Name>*"
+Get-ChildItem ~/scoop/persist/<appname>        # persist dir created
+```
+
+Watch for `WARN Overwriting shim` (another app owns that command name). For `-np` packages,
+also verify the stable install location and any Start menu, PATH, or file-association
+registrations. Uninstall test packages when done unless the user wants them kept. If you
+installed a scratch copy to test alias behavior, uninstall it too and remove any leftover
+`*.shim.<app>` fragments from `~/scoop/shims`.
 
 ---
 
@@ -353,7 +441,30 @@ Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` 
 | `7z l` reports `Type = PE` on an SFX | You assume it is not extractable and drop the archive | The same listing includes the embedded 7z stream; `7z x` extracts it, so `#/dl.7z` works |
 | Hashing a signed/rotating landing page | Hash changes on every request, installs fail | Hash the artifact, not the page: point `url` at the public CDN object (Pattern D) |
 | `powershell` instead of `pwsh` | `Get-FileHash` not recognized (inherited `PSModulePath` puts PS7's Utility module first) | Always use `pwsh -NoProfile` |
-| No `extract_dir` for zips with a root folder | App files scattered or not found | Check zip structure with `7z l <file>.zip`; add `extract_dir` matching the folder name |
+| No `extract_dir` for zips with a root folder | App files scattered or not found | Check zip structure with `7z l <file>.zip`, or use the ranged central-directory probe in Step 2; add `extract_dir` matching the folder name |
+| `.exe` in a `bin` alias (`["app.exe", "app.exe"]`) | Creates `app.exe.exe` in `~/scoop/shims`; `Get-Command app` fails, agents/tools can't call the app | Alias is the literal PATH command name, no extension: `["app.exe", "app"]`. `tools/lint.ps1` warns `bin-alias-ext` |
+| Relative path in `scoop install bucket/app.json` | `WARN Bucket 'bucket' not added` / `Couldn't find manifest` | Use `scoop install "$(pwd)/bucket/app.json"` |
+| Two manifests exposing the same generic `bin` name | `WARN Overwriting shim`; the older shim becomes `<name>.<app>`, last install/upgrade wins PATH | Let one canonical manifest own the generic name; give other branches suffixed aliases (`app-lts`) |
+| Uninstall leaves `*.shim.<app>` / `*.exe.<app>` fragments | Stale shims still visible in `~/scoop/shims` after switching aliases or test installs | Remove the leftover fragments manually; `rm_shim` only renames the last collision |
+| `Net.Webclient.DownloadData` to inspect a large artifact | Appears to hang (buffers hundreds of MB), hits timeouts | Read vendor `.sha256`/`.digest` or use an HTTP `Range` central-directory read (Step 2) |
+| `checkver.regex` + `reverse: true` on a directory listing | `5.2.10` loses to `5.2.9` (lexicographic), or a new minor branch wins | Use a numeric `[version]` `checkver.script` bounded by `[version]$expected_ver` (Step 4) |
+| Assuming `autoupdate.hash.url` with a multi-line checksum file grabs the first line | You add a custom `find` regex to fix a bug that doesn't exist | Scoop's `find_hash_in_textfile` falls back to matching `$basename`, so `"url": "$baseurl/file.sha256"` picks the right line; verify with `tools/provehash.ps1` before adding complexity |
+
+---
+
+## Quick Checklist (copy per manifest)
+
+- [ ] Source probed with `curl` / `gh` / Exa; version, license, hashes come from upstream, not guesses
+- [ ] Large ZIP layout checked via ranged central directory (or `7z l`), `extract_dir` set if there's a root folder
+- [ ] Static `url` has literal version and real SHA256 (vendor checksum preferred); no `$version` / `$match*` in static `url`
+- [ ] `bin` aliases are bare names without `.exe`; generic name ownership decided across related manifests
+- [ ] `shortcuts` and `persist` set where appropriate (GUI apps: `persist: "portable"`)
+- [ ] `checkver` uses numeric version ordering when patch numbers can reach 2 digits, and stays within its branch
+- [ ] `autoupdate.url` + `autoupdate.hash` reproduce the static `url` and hashes (`provehash.ps1` = `ok`)
+- [ ] Offline checks clean: `lint.ps1`, `checkautoupdate.ps1`, `audit.ps1 <app> -Offline`
+- [ ] Online checks clean: `bin/checkver.ps1`, `tools/checksources.ps1`, `tools/provehash.ps1`
+- [ ] Installed with absolute path; `Get-Command <alias>` and `<alias> --version` work; Start menu, PATH, and persist verified
+- [ ] CRLF line endings and `bin/formatjson.ps1 <app>` applied
 
 ---
 
