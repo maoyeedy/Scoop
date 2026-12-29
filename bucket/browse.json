@@ -1,10 +1,10 @@
 {
-    "version": "0.5.2",
+    "version": "0.5.3",
     "description": "MCP server and browser extension that lets coding agents drive your real Chrome",
     "homepage": "https://github.com/anomalyco/browse",
     "license": "MIT",
-    "url": "https://anoma.ly/release/browse/files/ebe8045d88ff6b9486e18bdbe500388adb8d0e3bfec7136105a51b808b16ff41/opencode-browse-windows-x64-0.5.2.tgz",
-    "hash": "ebe8045d88ff6b9486e18bdbe500388adb8d0e3bfec7136105a51b808b16ff41",
+    "url": "https://anoma.ly/release/browse/files/7501c2398a77738f95f17b7e95d63bbaf015705e27670ae5091e5c0fa806aa33/opencode-browse-windows-x64-0.5.3.tgz",
+    "hash": "7501c2398a77738f95f17b7e95d63bbaf015705e27670ae5091e5c0fa806aa33",
     "extract_dir": "package",
     "bin": "bin/browse.exe",
     "checkver": {
