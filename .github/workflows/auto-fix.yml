@@ -85,7 +85,7 @@ jobs:
           git clone --depth 1 https://github.com/ScoopInstaller/Scoop "$HOME/scoop-core"
           curl -fsSL https://gh.io/copilot-install | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/copilot" --version
+          "$HOME/.local/bin/copilot" --help | grep -i -E 'allow|permission|tool' || true
 
       - name: Run Copilot to fix manifest checkver/autoupdate
         if: steps.gate.outputs.has_work == 'true'
@@ -120,7 +120,7 @@ jobs:
             OR {"status":"unfixed","summary":"...markdown explanation of root cause, attempted fixes, exact check errors, and suggested next step for a local agent..."} when you could not produce a verified fix (restore \`git checkout -- bucket/\` so no partial edits remain).
           EOF
           )
-          "$HOME/.local/bin/copilot" --model auto --no-ask-user --allow-tool 'shell(*)' --allow-tool write -p "$prompt" || true
+          "$HOME/.local/bin/copilot" --model auto --no-ask-user --allow-all-tools -p "$prompt" || true
 
       - name: Push verified branch and create PR (no auto-merge yet)
         if: steps.gate.outputs.has_work == 'true'
