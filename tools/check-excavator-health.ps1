@@ -9,6 +9,11 @@
     same checks in an isolated temp bucket and temp SCOOP_CACHE (never touching real manifests
     or cache) and reports structured per-app failures. Exits 1 when failures exist, 0 when clean,
     2 when the check itself could not run.
+
+    Passes a GitHub token to checkver when available (SCOOP_GH_TOKEN / GH_TOKEN / GITHUB_TOKEN env
+    vars, or local `gh auth token`) to avoid the 60 req/hr anonymous rate limit. Note that GitHub
+    API URLs must use the current repository owner/name: HTTP 301 redirects to a renamed repo
+    cause .NET WebClient to drop the Authorization header, resulting in anonymous 403s.
 .EXAMPLE
     .\tools\check-excavator-health.ps1 -App blender-aliyun
     .\tools\check-excavator-health.ps1 -AsJson
@@ -22,14 +27,22 @@ param(
 . "$PSScriptRoot\common.ps1"
 if (!$Dir) { $Dir = $BucketDir }
 
+# Ensure GitHub API requests carry a token to avoid anonymous 60 req/hr 403s on full scans.
+if (!$env:SCOOP_GH_TOKEN) {
+    $tok = @($env:GH_TOKEN, $env:GITHUB_TOKEN) | Where-Object { $_ } | Select-Object -First 1
+    if (!$tok -and (Get-Command gh -ErrorAction SilentlyContinue)) {
+        $tok = ((& gh auth token 2>$null) -join '').Trim()
+    }
+    if ($tok) { $env:SCOOP_GH_TOKEN = $tok }
+}
+
 $work = Join-Path ([IO.Path]::GetTempPath()) "excavator-health-$(Get-Random)"
 $bucketCopy = New-Item -ItemType Directory -Path "$work\bucket" -Force
 $cacheDir = New-Item -ItemType Directory -Path "$work\cache" -Force
 try {
     Copy-Item -Path (Join-Path $Dir '*.json') -Destination $bucketCopy.FullName -Force
-    $names = @(Get-ChildItem $bucketCopy.FullName -Filter '*.json' | ForEach-Object { $_.BaseName })
-    # Longest-first so 'foo' does not shadow prefix-matching inside lines (anchored with ': ' anyway)
-    $namesRegex = ($names | Sort-Object Length -Descending | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $manifests = @(Get-BucketManifest '*' $bucketCopy.FullName | Where-Object { $_.Name -like $App })
+    $names = @($manifests.Name)
 
     $savedCache = $env:SCOOP_CACHE
     $env:SCOOP_CACHE = $cacheDir.FullName
@@ -39,40 +52,34 @@ try {
         $env:SCOOP_CACHE = $savedCache
     }
 
-    $errorLines = [ordered]@{}
-    $current = $null
-    $errorPattern = '^(ERROR\s|.*URL https?://\S+ is not valid|couldn''t (match|find|retrieve)|Could not find hash in|Could not update \S+, hash|Invalid URL|invalid version )'
-
+    $namesRegex = ($names | Sort-Object Length -Descending | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $appErrors = [ordered]@{}
     foreach ($item in $raw) {
         $line = ("$item" -replace '\e\[[\d;]*m', '').TrimEnd()
         if (!$line) { continue }
-        if ($line -match "^($namesRegex):(?:\s+(.*))?$") {
-            $current = $Matches[1]
-            $rest = $Matches[2]
-            if ($rest -and $rest -match $errorPattern) {
-                $errorLines[$current] = @($errorLines[$current] + $rest)
-            }
+
+        # Explicit 'ERROR Could not update <name>, hash ...' carries the exact app name
+        if ($line -match 'Could not update (\S+?), hash' -and ($names -contains $Matches[1])) {
+            $n = $Matches[1]
+            $appErrors[$n] = @($appErrors[$n] + $line)
             continue
         }
-        # Indented continuation lines ('URL ... is not valid', hash failure detail) belong to last app
-        if ($line -match $errorPattern) {
-            if ($line -match 'Could not update (\S+?), hash' -and ($names -contains $Matches[1])) {
-                $current = $Matches[1]
-            }
-            if ($current) { $errorLines[$current] = @($errorLines[$current] + $line) }
-        } elseif ($current -and $errorLines[$current]) {
-            # Keep detail lines (e.g. 404 URL line after 'The remote server returned ...' inside a hash error)
-            if ($line -match '^(URL https?://|Downloading |The remote server returned)' -and $errorLines[$current][-1] -notmatch 'is not valid$') {
-                $errorLines[$current] = @($errorLines[$current] + $line)
+
+        # Lines prefixed '<app>: ...' (version-only matches like '<app>: 1.2.3' are NOT errors)
+        if ($line -match "^($namesRegex):(?:\s+(.*))?$") {
+            $n = $Matches[1]
+            $rest = $Matches[2]
+            if ($rest -and $rest -notmatch '^\d') {
+                $appErrors[$n] = @($appErrors[$n] + $rest)
             }
         }
     }
 
-    $failures = foreach ($key in $errorLines.Keys) {
-        # De-duplicate while keeping order, cap to 6 lines per app for readability
-        $uniq = @($errorLines[$key] | Select-Object -Unique | Select-Object -First 6)
+    $failures = foreach ($key in $appErrors.Keys) {
+        $uniq = @($appErrors[$key] | Select-Object -Unique | Select-Object -First 6)
         [PSCustomObject]@{ App = $key; Error = ($uniq -join ' | ') }
     }
+
     if ($AsJson) {
         ConvertTo-Json -InputObject @($failures) -Compress -Depth 4
     } else {
