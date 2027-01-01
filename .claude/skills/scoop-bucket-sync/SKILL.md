@@ -15,7 +15,7 @@ pwsh -NoProfile -File .claude/skills/scoop-bucket-sync/scripts/template-drift.ps
 
 It refreshes a shallow clone in the platform temp directory at `opencode/scoop-template`, prints the template's HEAD commit, then lists template files that are `Missing` or `Differs` here plus repo files the template lacks (`Extra`), then a unified diff per differing file. It compares tracked files only, so untracked scratch such as `repomix-output.xml` stays out of the report, and `bucket/`/`deprecated/` are excluded as ours. Read the template HEAD commit subject too: it states upstream's current policy (for example `ci: use pinned actions`), which explains why a given diff exists.
 
-Keep committed PowerShell helpers CRLF: `tools/lint.ps1 -RepoStyle` checks tracked files for CRLF/style, with `.githooks/*` and `.sh` held to LF so bash can run them.
+`.gitattributes` keeps line endings right: never convert them by hand. `tools/lint.ps1 -RepoStyle` checks tracked files for a stray CR and style, with `.githooks/*` and `.sh` held to LF so bash can run them.
 
 These leftovers are expected and must not be "fixed":
 

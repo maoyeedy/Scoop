@@ -8,7 +8,7 @@ A [Scoop](https://scoop.sh/) bucket - JSON app manifests for Windows.
 
 - `bin/` is a BucketTemplate copy; never add or edit files there. Put bucket helpers in `tools/`.
 - `deprecated/` is historical reference only; do not install its manifests.
-- Keep CRLF line endings (`.gitattributes`).
+- Never convert line endings yourself: git stores LF and checks out CRLF (`.gitattributes`), so a new file may be either. When `lint.ps1` reports `stray-cr` or `lf-only`, run `pwsh -NoProfile -File tools/lint.ps1 -Fix`.
 - Use `pwsh -NoProfile` for repo tooling. Manifest install and uninstall scripts must remain PowerShell 5.1-compatible; CI tests PowerShell 5.1 and pwsh.
 - Use `git -C <repo-root>` for Git commands.
 - Never pipe remote install scripts into `iex` or `Invoke-Expression`; download and inspect them first.
@@ -41,7 +41,7 @@ For non-CLI or script-only changes (fonts, registry), also run `scoop uninstall 
 
 Run `pwsh -NoProfile -File tools/check-fixed-hashes.ps1 [-App <name>]` to verify committed hashes of manifests without `autoupdate` (CI runs it monthly via `check-fixed-hashes.yml` and opens an issue on mismatch; network failures are warnings, not mismatches).
 
-Run `pwsh -NoProfile -File tools/lint.ps1 -RepoStyle` for repository formatting checks (CRLF, no BOM, trailing whitespace, final newline, PowerShell syntax; `.sh` and `.githooks/*` stay LF).
+Run `pwsh -NoProfile -File tools/lint.ps1 -RepoStyle` for repository formatting checks (no stray CR, no BOM, trailing whitespace, final newline, PowerShell syntax; `.sh` and `.githooks/*` stay LF).
 
 Local git hooks live in `.githooks/`; enable them per clone with `git config core.hooksPath .githooks` (enabled on this checkout). `pre-commit` lints staged manifests and repo style; `pre-push` runs full offline lint, repo-style, `checkautoupdate`, and `actionlint` when installed. CI runs the same offline checks in `.github/workflows/ci.yml` (`offline-audit`). The upstream Pester suite (`bin/test.ps1` / `Scoop-Bucket.Tests.ps1`) was retired; its schema and style checks are covered by `tools/lint.ps1`.
 

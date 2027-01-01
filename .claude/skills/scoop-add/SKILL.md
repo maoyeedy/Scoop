@@ -486,7 +486,7 @@ Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` 
 - [ ] Online checks clean: `bin/checkver.ps1`, `tools/checksources.ps1`, `tools/provehash.ps1`
 - [ ] Installed (`maoyeedy_scoop/<app>` once pushed so `bucket` is recorded in `install.json`); `Get-Command <alias>` and `<alias> --version` work; Start menu, PATH, and persist verified
 - [ ] Fonts / script-only manifests: uninstall -> install round trip leaves expected font files and ` (TrueType)`/` (OpenType)` HKCU keys, and uninstall removes both
-- [ ] CRLF line endings and `bin/formatjson.ps1 <app>` applied
+- [ ] `bin/formatjson.ps1 <app>` applied
 
 ---
 

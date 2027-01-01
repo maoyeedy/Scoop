@@ -4,6 +4,10 @@
 .DESCRIPTION
     No network. Each rule is a Key Rule in CLAUDE.md. Exits 1 when any error is found;
     warnings alone exit 0.
+.PARAMETER RepoStyle
+    Check the formatting of every file in the repo instead of the manifests.
+.PARAMETER Fix
+    RepoStyle, and rewrite the line endings it reports. It still exits 1 then: stage those files again.
 .EXAMPLE
     .\tools\lint.ps1
     .\tools\lint.ps1 uu
@@ -12,12 +16,14 @@
 param(
     [String] $App = '*',
     [String] $Dir,
-    [Switch] $RepoStyle
+    [Switch] $RepoStyle,
+    [Switch] $Fix
 )
 
-if ($RepoStyle) {
+if ($RepoStyle -or $Fix) {
     # Replaces the style checks from the retired upstream Pester suite (Scoop-00File.Tests.ps1):
-    # CRLF (except .sh, .githooks and .yml/.yaml), no BOM, trailing newline, no trailing whitespace, no leading tabs.
+    # no stray CR, LF for .sh and .githooks, no BOM, trailing newline, no trailing whitespace, no leading tabs.
+    # Plain LF or CRLF on disk is not checked: .gitattributes makes git store LF and check out CRLF.
     $root = Split-Path -Parent $PSScriptRoot
     $issues = @()
     $tracked = @(git -C $root ls-files --cached --others --exclude-standard)
@@ -39,14 +45,20 @@ if ($RepoStyle) {
             $issues += [PSCustomObject]@{ File = $rel; Rule = 'eof-newline'; Detail = 'file does not end with a newline' }
         }
         $lfOnly = $rel -match '\.sh$' -or $rel -like '.githooks\*'
-        $yaml = $file.Extension -in '.yml', '.yaml'
-        if (!$lfOnly -and $text -replace '\r\n', '' -match "[\r\n]") {
-            if (!$yaml -and $text -match '(?<!\r)\n') {
-                $issues += [PSCustomObject]@{ File = $rel; Rule = 'crlf'; Detail = 'non-CRLF line endings (use CRLF or run bin/formatjson.ps1)' }
-            }
+        $endings = if ($lfOnly -and $text -match '\r') {
+            [PSCustomObject]@{ File = $rel; Rule = 'lf-only'; Detail = 'shell hook / .sh must stay LF so bash can execute it on Windows' }
+        } elseif ($text -match '\r(?!\n)') {
+            [PSCustomObject]@{ File = $rel; Rule = 'stray-cr'; Detail = 'CR without LF (such as CR CR LF), which git stores as is' }
         }
-        if ($lfOnly -and $text -match '\r\n') {
-            $issues += [PSCustomObject]@{ File = $rel; Rule = 'lf-only'; Detail = 'shell hook / .sh must stay LF so bash can execute it on Windows' }
+        if ($endings) {
+            if ($Fix) {
+                # Latin1 maps every byte to one character and back, so only line endings change.
+                $latin1 = [System.Text.Encoding]::Latin1
+                $eol = if ($lfOnly) { "`n" } else { "`r`n" }
+                [System.IO.File]::WriteAllBytes($file.FullName, $latin1.GetBytes(($latin1.GetString($bytes) -replace '\r+\n|\r|\n', $eol)))
+            }
+            $endings.Detail += if ($Fix) { '; fixed on disk, stage it again' } else { '; run tools/lint.ps1 -Fix' }
+            $issues += $endings
         }
         $lineNo = 0
         foreach ($line in $text.Split("`n")) {
