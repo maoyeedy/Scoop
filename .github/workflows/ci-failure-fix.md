@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 
 engine: copilot
+model: mai-code-2-flash
 
 permissions:
   actions: read
@@ -52,6 +53,9 @@ safe-outputs:
     max-patch-files: 20
   add-comment:
     max: 1
+  threat-detection:
+    model: mai-code-2-flash
+    report-as-issue: false
 
 jobs:
   auto_merge:
