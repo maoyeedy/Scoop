@@ -39,11 +39,13 @@ jobs:
         run: |
           # Pull any commits Excavator just pushed so tools/ and bucket/ match what was checked.
           git pull --ff-only origin master
-          $env:SCOOP_HOME = Join-Path $env:USERPROFILE 'scoop'
-          if (!(Test-Path "$env:SCOOP_HOME\lib\core.ps1")) {
-              $scoopPrefix = (scoop prefix scoop 2>$null)
-              if ($scoopPrefix -and (Test-Path $scoopPrefix)) { $env:SCOOP_HOME = $scoopPrefix }
+          $env:SCOOP_HOME = [Environment]::GetEnvironmentVariable('SCOOP_HOME', 'User')
+          if (!$env:SCOOP_HOME -or !(Test-Path "$env:SCOOP_HOME\lib\core.ps1")) {
+              $env:SCOOP_HOME = Join-Path $env:USERPROFILE 'scoop\apps\scoop\current'
           }
+          $shims = Join-Path (Split-Path -Parent (Split-Path -Parent $env:SCOOP_HOME)) 'shims'
+          if (Test-Path $shims) { $env:PATH = "$shims;$env:PATH" }
+          Write-Host "Using SCOOP_HOME=$env:SCOOP_HOME"
           $env:SCOOP_GH_TOKEN = $env:GH_TOKEN
           $env:GITHUB_TOKEN = $env:GH_TOKEN
           $out = pwsh -NoProfile -File ./tools/check-excavator-health.ps1 -AsJson 2>&1
