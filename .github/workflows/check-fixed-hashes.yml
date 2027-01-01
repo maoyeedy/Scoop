@@ -1,0 +1,81 @@
+name: Check Fixed Hashes
+
+# Excavator only recomputes hashes when a new version is detected. Manifests with no autoupdate
+# (unversioned vendor zips, commit-pinned URLs) can change behind the same URL and break installs.
+# Run monthly and on manual dispatch to verify their committed hashes without rewriting manifests.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Manifest names or patterns, comma-separated (empty = all manifests without autoupdate)'
+        required: false
+        default: ''
+        type: string
+      all:
+        description: 'Check all manifests (even those with autoupdate)'
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    # Monthly on the 1st at 02:50 UTC (offset from Excavator's :20 schedule)
+    - cron: '50 2 1 * *'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-fixed-hashes
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check committed hashes
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check hashes
+        id: check
+        shell: pwsh
+        env:
+          APP_INPUT: ${{ inputs.app }}
+          ALL_INPUT: ${{ inputs.all }}
+        run: |
+          $argsList = @('-NoProfile', '-File', './tools/check-fixed-hashes.ps1', '-AsJson')
+          if ($env:APP_INPUT) { $argsList += @('-App', $env:APP_INPUT) }
+          if ($env:ALL_INPUT -eq 'True' -or $env:ALL_INPUT -eq 'true') { $argsList += '-All' }
+          $out = pwsh @argsList
+          $exit = $LASTEXITCODE
+          Write-Host $out
+          if ($exit -gt 1) { Write-Host "::error::check-fixed-hashes failed unexpectedly (exit $exit)"; exit $exit }
+          $parsed = @($out | ConvertFrom-Json)
+          $mismatch = @($parsed | Where-Object Status -EQ 'Mismatch')
+          $downloadFailed = @($parsed | Where-Object Status -EQ 'DownloadFailed')
+          if ($downloadFailed.Count) {
+              foreach ($d in $downloadFailed) { Write-Host "::warning file=bucket/$($d.App).json::Download failed (not treated as hash tampering): $($d.Url) - $($d.Actual)" }
+          }
+          "mismatch_count=$($mismatch.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          $body = ($mismatch | ForEach-Object { "- ``$($_.App)`` - $($_.Url)`n  - expected: ``$($_.Expected)```n  - actual: ``$($_.Actual)``" }) -join "`n"
+          "body<<EOF_MARKER" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          $body | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "EOF_MARKER" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+      - name: Open issue on hash mismatch
+        if: steps.check.outputs.mismatch_count != '0'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MISMATCH_BODY: ${{ steps.check.outputs.body }}
+        run: |
+          $title = 'Hash mismatch in non-autoupdate manifests'
+          $existing = gh issue list --repo "$env:GITHUB_REPOSITORY" --state open --search $title --json number,title | ConvertFrom-Json | Where-Object { $_.title -eq $title }
+          $body = "Monthly fixed-hash check found downloads whose content no longer matches the committed SHA256.`n`n$env:MISMATCH_BODY`n`nUpstream may have replaced the archive behind a fixed URL (or in case of compromise). Verify with upstream before running ``pwsh -NoProfile -File tools/hashurl.ps1 <url>`` to update the manifest hash."
+          if ($existing) {
+              gh issue comment $existing[0].number --repo "$env:GITHUB_REPOSITORY" --body $body
+          } else {
+              gh issue create --repo "$env:GITHUB_REPOSITORY" --title $title --body $body --label hash-fix-needed
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "::error::Hash mismatches found; see open issue."
+          exit 1

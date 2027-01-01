@@ -25,6 +25,8 @@ These leftovers are expected and must not be "fixed":
 | `bin/test.ps1`, `Scoop-Bucket.Tests.ps1` (both `Missing`) | Retired upstream Pester runner (schema + CRLF/BOM/whitespace style checks via Pester/BuildHelpers). Replaced by `tools/lint.ps1` (schema + manifest pitfalls + `font-registry-suffix` + `script-syntax`) and `tools/lint.ps1 -RepoStyle` (formatting), run by CI `offline-audit` and `.githooks/pre-push`. |
 | `.github/workflows/ci.yml` | Only the `offline-audit` job (pwsh, `tools/lint.ps1`, `tools/lint.ps1 -RepoStyle`, `tools/checkautoupdate.ps1`); upstream's Pester `test` matrix is removed. Still pin action SHAs when syncing. |
 | `.gitattributes` | Adds `.githooks/* text eol=lf` and `*.sh text eol=lf` on top of `* text=auto eol=crlf` so local bash git hooks run on Windows. |
+| `.github/workflows/excavator.yml` (`Differs` only by `concurrency` and `Disable IPv6` step) | Add `concurrency` lock and `Disable IPv6` step onto upstream's updated `excavator.yml` rather than replacing wholesale. |
+| `check-fixed-hashes.yml` | Repo-only monthly check of hashes for manifests without `autoupdate` (calls `tools/check-fixed-hashes.ps1`); template has no counterpart. |
 | `.gitignore`, `README.md` | Bucket-specific content. |
 | no `bucket/app-name.json.template` | `scoop-add` covers manifest creation. |
 | no `deprecated/.gitkeep` | The directory has real manifests. |
