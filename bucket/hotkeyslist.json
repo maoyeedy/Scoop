@@ -19,7 +19,7 @@
     "notes": "If this application is useful to you, please consider donating to NirSoft - https://www.nirsoft.net/donate.html",
     "checkver": {
         "url": "https://www.nirsoft.net/pad/hotkeyslist.xml",
-        "xpath": "/XML_DIZ_INFO/Program_Info/Program_Version"
+        "xpath": "/XML_DIZ_INFO/Program_Info/Program_Version_BROKEN_TEST"
     },
     "autoupdate": {
         "url": "https://www.nirsoft.net/utils/hotkeyslist.zip"
