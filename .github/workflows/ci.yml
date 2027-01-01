@@ -12,6 +12,30 @@ permissions:
   contents: read
 
 jobs:
+  offline-audit:
+    name: Offline lint and autoupdate consistency
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout Bucket
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        path: my_bucket
+      - name: Checkout Scoop
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ScoopInstaller/Scoop
+          path: scoop_core
+      - name: Run tools/lint.ps1 and tools/checkautoupdate.ps1
+        working-directory: my_bucket
+        run: |
+          $env:SCOOP_HOME = "$(Convert-Path ..\scoop_core)"
+          & .\tools\lint.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\tools\checkautoupdate.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   test:
     name: Test
     runs-on: windows-latest

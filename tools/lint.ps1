@@ -75,6 +75,12 @@ $results = foreach ($m in Get-BucketManifest $App $Dir) {
         }
         $regex = if ($json.checkver.re) { $json.checkver.re } elseif ($json.checkver.regex) { $json.checkver.regex }
         if ($regex) {
+            $cvUrl = $json.checkver.url
+            if (!$json.checkver.jp -and !$json.checkver.jsonpath -and !$json.checkver.script -and !$json.checkver.replace -and
+                $cvUrl -match '^https?://github\.com/[^/]+/[^/]+/releases/?$' -and $regex -notmatch 'tag/' -and
+                $regex -notmatch '\.(zip|exe|msi|7z|tar|ttf|otf|ttc|dmg|deb|rpm|pkg)') {
+                & $issue warn checkver-broad-regex "regex '$regex' on an HTML releases listing has no tag/ or filename anchor; it can match unrelated releases on the same page (anchor with /releases/tag/ or filename)"
+            }
             $names = [Regex]::new($regex).GetGroupNames() | Where-Object { $_ -ne '0' }
             $unnamed = @($names | Where-Object { $_ -match '^\d+$' })
             $named = @($names | Where-Object { $_ -notmatch '^\d+$' })
@@ -104,6 +110,30 @@ $results = foreach ($m in Get-BucketManifest $App $Dir) {
         }
         if ($line -match $downloadCall) {
             & $issue warn unhashed-download "downloads outside url, so hash does not cover it: $($line.Trim())"
+        }
+        if ($line -match '\.Replace\(\$_\.(?:Extension)\s*,\s*''([^'']+)''\s*\)' -and $Matches[1] -notmatch '^ \((TrueType|OpenType)\)$') {
+            & $issue error font-registry-suffix "registry name replacement '$($Matches[1])' needs a leading space and parentheses, e.g. ' (TrueType)' or ' (OpenType)'"
+        }
+    }
+    foreach ($node in @($json) + @($json.architecture.PSObject.Properties.Value)) {
+        if (!$node) { continue }
+        foreach ($field in $userShellFields) {
+            $scriptText = @($node.$field) -join "`r`n"
+            if (!$scriptText) { continue }
+            $tokens = $null; $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseInput($scriptText, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count) {
+                & $issue error script-syntax "PowerShell parse error in $field script: $($parseErrors[0].Message)"
+            }
+        }
+        foreach ($field in 'installer', 'uninstaller') {
+            $scriptText = @($node.$field.script) -join "`r`n"
+            if (!$scriptText) { continue }
+            $tokens = $null; $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseInput($scriptText, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count) {
+                & $issue error script-syntax "PowerShell parse error in $field.script: $($parseErrors[0].Message)"
+            }
         }
     }
 }

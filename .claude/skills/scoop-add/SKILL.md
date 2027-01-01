@@ -2,10 +2,12 @@
 name: scoop-add
 description: >
   Create Scoop bucket manifests from scratch, including GitHub releases, CDN downloads, custom
-  version sources, release-service channels, non-portable setup installers, and projects without
-  releases. Use when adding or updating an app manifest, packaging for Scoop, adding a bucket
-  entry for a URL, or handling a GitHub, download, or install-script URL, including irm ... | iex
-  commands and -np non-portable packages; always probe the source first and build incrementally.
+  version sources, release-service channels, non-portable setup installers, fonts, and projects
+  without releases. Use when adding or updating an app or font manifest, packaging for Scoop,
+  adding a bucket entry for a URL, or handling a GitHub, download, or install-script URL, including
+  irm ... | iex commands and -np non-portable packages; always probe the source first and build
+  incrementally.
+disable-model-invocation: false
 ---
 
 # Create Scoop Bucket Manifest
@@ -48,6 +50,10 @@ From these outputs, capture:
 - Windows asset filenames — identify which are for 64bit/arm64/32bit and note exact names
 
 If `releases/latest` returns 404, query the release list and tags instead. Look for a release-service/channel JSON or stable download alias referenced by the install script; do not force `checkver: "github"` when no release exists.
+
+The release API caps `.assets` at **30** by default. When a repo publishes many assets (fonts, icon variants), list them all with `gh api 'repos/<owner>/<repo>/releases/<id>/assets?per_page=100' --jq '.[].name'`, and check `gh api 'repos/<owner>/<repo>/releases?per_page=20' --jq '.[].tag_name'` for per-variant release tags (a repo's "latest" tag may belong to an italic or sub-variant branch only).
+
+Some CDN hosts (e.g. Huawei `developer.huawei.com`) return `403` to `HEAD` requests while serving `GET` normally. Probe them with a ranged `GET` (`curl -sL -r 0-200 -D - ...`) instead of `curl -I`.
 
 ### JSON and HTML sources
 
@@ -133,6 +139,15 @@ Based on what you found, pick one:
 - Windows default-app changes require the system UI; never edit `UserChoice` directly.
 - Keep installer and uninstaller scripts PowerShell 5.1-compatible and check process exit codes.
 - Example: `darkline-np.json`.
+
+### Pattern G — Per-user font (TTF/OTF/TTC)
+
+- Install files into `%LOCALAPPDATA%\Microsoft\Windows\Fonts` (or `%windir%\Fonts` when `$global`) and register in `HKCU`/`HKLM` under `SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts`. Grant `S-1-15-2-1` and `S-1-15-2-2` `ReadAndExecute` ACL on the per-user directory.
+- Register names with `$_.Name.Replace($_.Extension, ' (TrueType)')` for `.ttf` and `' (OpenType)'` for `.otf` — **the leading space and parentheses are required** (`tools/lint.ps1` rule `font-registry-suffix`). Keep install and uninstall replacements identical so uninstall removes every key.
+- Prefer upstream original families over Nerd Font packages when presets/apps ask for names like `Cascadia Mono`, `IBM Plex Sans`, or `Newsreader` (`CascadiaCode-NF-Mono` registers as `CaskaydiaCove NFM`). `nerd-fonts` also hosts unpatched `IBMPlexSans` / `IBMPlexMono`.
+- Use variable fonts when presets need non-standard numeric weights (e.g. Newsreader at 450); variable fonts carry the clean family name in name ID 16 even when the file or subfamily has `16pt` in its name.
+- Generate font manifests with `scripts/new-font-manifest.py` (in this skill's folder) so the PowerShell install/uninstall templates, SHA256 seeding, and CRLF formatting come from tested code instead of hand-built string templates. Never write ad-hoc Python generators with nested quote concatenation for hook strings.
+- Full recipes and examples: `docs/fonts-and-batch.md`. Examples in `bucket/`: `otf-NotoSansMonoCJKsc.json`, `otf-MochiMonoNF.json` (multi-file URL array), `HarmonyOS-Sans-SC.json` (unversioned vendor zip), `Source-Serif-4.json`, `Schibsted-Grotesk.json`, `Newsreader.json` (pinned commit VF from `google/fonts`), `Atkinson-Hyperlegible-Next.json` (multi-URL TTFs from an archived repo).
 
 ---
 
@@ -345,7 +360,7 @@ pwsh -NoProfile -File tools/hashurl.ps1 'https://example.com/v1.2.3/app-x64.exe#
 Key rules:
 
 - If the source provides a checksum file (e.g., `SHA256SUMS`), verify against it as a sanity check, and point `autoupdate.hash` at it (`url` + `regex`/`jp`) instead of `mode: download`: a vendor checksum proves what the vendor published, a computed one only what the CDN served
-- For GitHub releases, prefer `autoupdate.hash` with `mode: "json"` and a JSONPath to the asset's `.digest`; this avoids downloading the artifact just to hash it
+- For GitHub releases, Scoop defaults to `mode: "github"` for `autoupdate.hash` automatically when the download URL matches `github.com/<owner>/<repo>/releases/download/...`, reading the asset's `.digest` via the releases API — omitting `autoupdate.hash` already hashes by vendor digest (works for multi-URL arrays too, verified with `provehash.ps1`). Specify explicit `autoupdate.hash` (`mode: "json"` / `extract`) only when the asset lives outside GitHub or lacks `.digest`.
 - **Seed a real hash, never `""`:** Scoop only autoupdates a top-level hash that is already non-empty (`Update-ManifestProperty`), so an empty hash is permanent. If you must hash by download, give `autoupdate` its own version-less `url` — without it Scoop has nothing to download and writes `""` while exiting 0.
 
 ---
@@ -412,6 +427,10 @@ Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Fil
 Get-ChildItem ~/scoop/persist/<appname>        # persist dir created
 ```
 
+If you tested with a local file path first, reinstall once with `scoop install <bucket>/<appname>` after the manifest is on the bucket remote so `install.json`/`scoop-install.json` records `"bucket"` (a local path leaves no bucket field, so `scoop update` never updates it).
+
+If you edit `pre_install`/`installer`/`uninstaller` scripts of an **already installed** manifest, `scoop install` skips it (`WARN ... already installed`). Run `scoop uninstall <app>` then `scoop install <bucket>/<app>` to test the changed scripts, and verify that the uninstaller removed both the files and any registry entries it wrote.
+
 Watch for `WARN Overwriting shim` (another app owns that command name). For `-np` packages,
 also verify the stable install location and any Start menu, PATH, or file-association
 registrations. Uninstall test packages when done unless the user wants them kept. If you
@@ -449,13 +468,18 @@ Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` 
 | `Net.Webclient.DownloadData` to inspect a large artifact | Appears to hang (buffers hundreds of MB), hits timeouts | Read vendor `.sha256`/`.digest` or use an HTTP `Range` central-directory read (Step 2) |
 | `checkver.regex` + `reverse: true` on a directory listing | `5.2.10` loses to `5.2.9` (lexicographic), or a new minor branch wins | Use a numeric `[version]` `checkver.script` bounded by `[version]$expected_ver` (Step 4) |
 | Assuming `autoupdate.hash.url` with a multi-line checksum file grabs the first line | You add a custom `find` regex to fix a bug that doesn't exist | Scoop's `find_hash_in_textfile` falls back to matching `$basename`, so `"url": "$baseurl/file.sha256"` picks the right line; verify with `tools/provehash.ps1` before adding complexity |
+| Unanchored `checkver.regex` on HTML `.../releases` page | Version detected as `3` or `11` (from another product's link on the page); autoupdate downloads 404 during `provehash` | Anchor with `/releases/tag/` (`/releases/tag/v([0-9]+\.[0-9]+)`) or the exact asset filename; `lint.ps1` warns `checkver-broad-regex` |
+| `checkver.script` without matching `regex` | `couldn't retrieve content from the output of script` or wrong version | `checkver.ps1` replaces `$page` with script output, then still applies `regex` to it: return the version string from the script and set `regex` to `([0-9.]+)` (needed for lint group-1 check) |
+| Font manifest hook string `.Replace($_.Extension, 'TrueType')` or quote-built suffix | Registry keys named `FiraSans-BoldTrueType`, fonts never removed on uninstall | Always `' (TrueType)'` / `' (OpenType)'` with leading space and parentheses; generate via `scripts/new-font-manifest.py`; `lint.ps1` checks `font-registry-suffix` and `script-syntax` |
+| Relying on `extract_dir` to isolate font weights in a shared folder | Extra subfamilies (`Caption`/`Display`, `FiraMono`) or unwanted weights installed and registered | Use `extract_dir` for the base folder, then a `pre_install` allowlist/filter on `$dir` (`Get-ChildItem $dir -Filter '*.ttf' \| Where-Object ...`) |
+| Vendor font zip contains `._*.ttf` / `__MACOSX` or both OTF and TTF | AppleDouble junk files moved or same family registered twice | `pre_install`: delete `._*`, pick one font format, `Move-Item` TTFs to `$dir` root, delete leftover directories |
 
 ---
 
 ## Quick Checklist (copy per manifest)
 
 - [ ] Source probed with `curl` / `gh` / Exa; version, license, hashes come from upstream, not guesses
-- [ ] Large ZIP layout checked via ranged central directory (or `7z l`), `extract_dir` set if there's a root folder
+- [ ] Large ZIP layout checked via ranged central directory (or `7z l`), `extract_dir` set if there's a root folder; `autoupdate.extract_dir` uses `$version` when `extract_dir` contains the version
 - [ ] Static `url` has literal version and real SHA256 (vendor checksum preferred); no `$version` / `$match*` in static `url`
 - [ ] `bin` aliases are bare names without `.exe`; generic name ownership decided across related manifests
 - [ ] `shortcuts` and `persist` set where appropriate (GUI apps: `persist: "portable"`)
@@ -463,7 +487,8 @@ Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` 
 - [ ] `autoupdate.url` + `autoupdate.hash` reproduce the static `url` and hashes (`provehash.ps1` = `ok`)
 - [ ] Offline checks clean: `lint.ps1`, `checkautoupdate.ps1`, `audit.ps1 <app> -Offline`
 - [ ] Online checks clean: `bin/checkver.ps1`, `tools/checksources.ps1`, `tools/provehash.ps1`
-- [ ] Installed with absolute path; `Get-Command <alias>` and `<alias> --version` work; Start menu, PATH, and persist verified
+- [ ] Installed (`maoyeedy_scoop/<app>` once pushed so `bucket` is recorded in `install.json`); `Get-Command <alias>` and `<alias> --version` work; Start menu, PATH, and persist verified
+- [ ] Fonts / script-only manifests: uninstall -> install round trip leaves expected font files and ` (TrueType)`/` (OpenType)` HKCU keys, and uninstall removes both
 - [ ] CRLF line endings and `bin/formatjson.ps1 <app>` applied
 
 ---
@@ -471,6 +496,16 @@ Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` 
 ## Reference
 
 **Full schema:** `docs/scoop-manifest-reference.md` — covers all fields, all `checkver` strategies, all hash modes, all variables, and advanced patterns.
+
+**Fonts and batch patterns:** `docs/fonts-and-batch.md` — per-user font registration, family vs optical-size names, variable fonts, Mochi/branch tag checkver, vendor zips without versions, pinned commit URLs, and the bundled `scripts/new-font-manifest.py` generator.
+
+**Font manifest examples by pattern:**
+
+- Pattern G (per-user font zip): `bucket/otf-NotoSansMonoCJKsc.json`
+- Per-branch release tag checkver: `bucket/otf-MochiMonoNF.json`, `bucket/otf-MochiMonoLigature.json`
+- Vendor unversioned zip (no checkver, `##` reason): `bucket/HarmonyOS-Sans-SC.json`, `bucket/MiSans.json`, `bucket/OPPO-Sans.json`
+- GitHub release font zip with subset `pre_install`: `bucket/Source-Serif-4.json`, `bucket/Fira-Sans.json`
+- Commit-pinned Google Fonts / raw TTF URLs: `bucket/Newsreader.json`, `bucket/Atkinson-Hyperlegible-Next.json`
 
 **Example manifests by pattern:**
 

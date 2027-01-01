@@ -21,6 +21,9 @@ A [Scoop](https://scoop.sh/) bucket - JSON app manifests for Windows.
 - Use `tools/provehash.ps1 <app>` to prove autoupdate recomputes the hash; `checkver -u -f` alone can rewrite the same value.
 - For file associations, use a stable install path or current junction, never a versioned Scoop directory or shim.
 - Windows default-app changes require the system UI; never edit `UserChoice` directly.
+- For `checkver` on a GitHub HTML `releases` page, anchor regex on `/releases/tag/` or the asset filename so other tags on the same page are not matched.
+- For per-user font manifests, register `.ttf` as `<BaseName> (TrueType)` and `.otf` as `<BaseName> (OpenType)` in `HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts` with files in `%LOCALAPPDATA%\Microsoft\Windows\Fonts`.
+- Reinstall with `scoop install <bucket>/<app>` (not a local file path) after pushing a manifest so `install.json` records the bucket for future `scoop update` runs.
 
 ## Verification
 
@@ -29,18 +32,22 @@ Run the narrow checks for the changed manifest:
 ```powershell
 pwsh -NoProfile -File tools/lint.ps1 <app>
 pwsh -NoProfile -File tools/checkautoupdate.ps1 <app>
+pwsh -NoProfile -File tools/audit.ps1 <app> -Offline
 pwsh -NoProfile -File bin/checkver.ps1 <app>
 pwsh -NoProfile -File tools/provehash.ps1 <app>
 ```
+
+For non-CLI or script-only changes (fonts, registry), also run `scoop uninstall <app>` then `scoop install <bucket>/<app>` and confirm files and registry entries exist after install and are gone after uninstall (`scoop install` alone skips already-installed apps).
 
 Run `pwsh -NoProfile -File bin/test.ps1` for the full Pester suite when BuildHelpers and Pester are available.
 
 ## Manifest Patterns
 
-See `docs/scoop-manifest-reference.md` for the full schema. Use `/scoop-add` for the manifest workflow.
+See `docs/scoop-manifest-reference.md` for the full schema, `docs/fonts-and-batch.md` for font manifests and batch URL/versioning patterns, and `/scoop-add` for the manifest workflow.
 
 - GitHub release: `fetch.json`, `toasty.json`, `spicetify.json`; `spicetify.json` uses the object form for `checkver`.
 - CDN + named captures: `feishu.json`, `uu.json`, `leigod.json`; `$matchXxx` replays non-version tokens.
 - Release-service channel JSON: `darkline.json`, `darkline-cli.json`; use JSONPath version and hash with stable redirect URLs.
 - Non-portable setup: `darkline-np.json`; use a stable per-user install root and let setup register shortcut, PATH, and PDF Open with.
 - Mirror/derived URL: `blender-aliyun.json`; version from official source, download from mirror.
+- Per-user fonts and vendor zips without version feeds: `otf-NotoSansMonoCJKsc.json`, `HarmonyOS-Sans-SC.json` (fixed SHA256 plus `##` reason), `otf-MochiMonoNF.json` (per-asset branch checkver), `Source-Serif-4.json` and `Schibsted-Grotesk.json` (anchored `extract_dir` + `pre_install` subset).

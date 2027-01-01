@@ -462,19 +462,26 @@ Example: `(?<year>\d{4})-(?<month>\d{2})` → `$matchYear`, `$matchMonth`
 | `$architecture` | `64bit` or `32bit` | |
 | `$cmd` | `install`, `update`, `uninstall` | Current subcommand |
 | `$version` | `1.2.3` | Version being installed |
-| `$dir` | `~\scoop\apps\$app\current` | In `post_install`. In others: versioned path. |
-| `$persist_dir` | `~\scoop\persist\$app` | Persistent data directory |
+| `$dir` | `~\scoop\apps\$app\1.2.3` | Versioned install directory (`versiondir`), in both install and uninstall hooks |
+| `$original_dir` | `~\scoop\apps\$app\1.2.3` | Versioned install directory during install (`pre_install`/`installer`/`post_install`); empty during uninstall |
+| `$persist_dir` | `~\scoop\persist\$app` | Persistent data directory (in `install_app` scope) |
 | `$manifest` | PS object | Deserialized manifest |
 | `$global` | `$true`/`$false` | Whether it's a global install |
 | `$scoopdir` | `~\scoop` | Scoop root |
 
+Scripts run via `Invoke-Command ([scriptblock]::Create(...))` in child scope: they read `$dir`, `$app`, `$version`, `$global` dynamically from `install_app` (install) or `scoop-uninstall.ps1` (uninstall). Do not overwrite `$dir` inside your script lines.
+
 ### Execution Order
 
-1. `pre_install`
-2. Download + extract
-3. `installer` (if defined)
-4. `post_install` — `$dir` here is the `current` junction (not version path)
-5. On update: `pre_uninstall` → old uninstall → `post_uninstall` → then install sequence above
+Verified against `lib/install.ps1` (`install_app`) and `libexec/scoop-uninstall.ps1`:
+
+1. `Invoke-ScoopDownload` (download + hash check)
+2. `Invoke-Extraction` (zip extraction, applying `extract_dir` if set)
+3. `pre_install` — runs **after** extraction (so font manifests can filter or flatten extracted files here)
+4. `installer` (`installer.file`/`args` first, then `installer.script`)
+5. `link_current` (links `current` to the versioned directory), shims, shortcuts, persist, env
+6. `post_install`
+7. On uninstall: `pre_uninstall` → `uninstaller` → remove files/links → `post_uninstall`. In uninstall hooks `$dir` is also the versioned directory (`versiondir $app $version $global`); `$app` and `$version` are set.
 
 ### Helper Function: `appdir`
 
@@ -735,9 +742,9 @@ Creates `Start Menu > MyApps > App Name`.
 
 Third arg is start parameters (use `""` to skip), fourth is icon path relative to install dir.
 
-### `$dir` path difference in post_install
+### `$dir` in hook scripts
 
-In `post_install` specifically, `$dir` resolves to the `current` junction (`~\scoop\apps\app\current`), not the versioned directory. In all other script fields it resolves to the versioned path (`~\scoop\apps\app\1.2.3`).
+`$dir` resolves to the versioned install path (`~\scoop\apps\app\1.2.3`) in install hooks (`pre_install`, `installer`, `post_install`) and in uninstall hooks (`pre_uninstall`, `uninstaller`, `post_uninstall`). In `post_install`, `current` has already been linked by `link_current`, so both point to the same files.
 
 ### `scoop config debug $true`
 
