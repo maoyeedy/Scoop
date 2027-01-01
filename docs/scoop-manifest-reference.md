@@ -758,7 +758,7 @@ A project can have no GitHub releases. Probe releases and tags, then inspect any
 
 When a channel JSON provides `release.version`, target `url` and `sha256`, and a stable download alias exists, use `checkver` JSONPath at `$.release.version`, a stable alias for `url` and `autoupdate.url`, and `autoupdate.hash` with `mode: "json"` plus a JSONPath to the target's `sha256`. Use bracket notation for hyphenated target keys, such as `$.release.targets['windows-x64'].sha256`.
 
-If no trackable version exists, omit `checkver` and `autoupdate` and explain why in `##`. If GUI and CLI artifacts use different channel JSON files, package them as separate manifests. `bucket/darkline.json` and `bucket/darkline-cli.json` are working examples.
+If no trackable version exists, omit `checkver` and `autoupdate` and explain why in `##`. If GUI and CLI artifacts use different channel JSON files, package them as separate manifests. `bucket/darkline.json` is a working example.
 
 ## 7. Field-Proven Traps from Batch and Multi-Source Packaging
 

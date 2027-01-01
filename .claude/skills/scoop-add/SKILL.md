@@ -128,7 +128,7 @@ Based on what you found, pick one:
 - Keep `url` and `autoupdate.url` on the stable alias when possible, avoiding content-addressed path variables.
 - If GUI and CLI use different channel JSON files, create separate manifests.
 - If no trackable version exists, omit `checkver`/`autoupdate` and explain why in `##`.
-- Examples: `darkline.json`, `darkline-cli.json`
+- Example: `darkline.json`
 
 ### Pattern F - Non-portable setup installer
 
@@ -512,5 +512,5 @@ Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` 
 - Pattern A (GitHub): `bucket/fetch.json`, `bucket/toasty.json`, `bucket/spicetify.json`, `bucket/chill.json`
 - Pattern B (CDN): `bucket/feishu.json`, `bucket/uu.json`, `bucket/leigod.json`, `bucket/baidu-netdisk.json`
 - Pattern C (Mirror): `bucket/blender-aliyun.json`
-- Pattern E (Release-service channel): `bucket/darkline.json`, `bucket/darkline-cli.json`
+- Pattern E (Release-service channel): `bucket/darkline.json`
 - Pattern F (Non-portable setup): non-self-updating setup installers only (see the Pattern F notes above)
