@@ -138,7 +138,7 @@ Based on what you found, pick one:
 - When setup registers the Start menu shortcut, CLI PATH, or PDF handler, avoid duplicating them in the manifest.
 - Windows default-app changes require the system UI; never edit `UserChoice` directly.
 - Keep installer and uninstaller scripts PowerShell 5.1-compatible and check process exit codes.
-- Example: `darkline-np.json`.
+- Note: do not package installers that self-update in place (e.g. `darkline-np.json` was removed for this) — Scoop and the app's own updater will fight over the install.
 
 ### Pattern G — Per-user font (TTF/OTF/TTC)
 
@@ -509,8 +509,8 @@ Use `Add <appname>` for a new manifest and `<appname>: Update to version X.Y.Z` 
 
 **Example manifests by pattern:**
 
-- Pattern A (GitHub): `bucket/fetch.json`, `bucket/toasty.json`, `bucket/spicetify.json`, `bucket/editorconfig-checker.json`
+- Pattern A (GitHub): `bucket/fetch.json`, `bucket/toasty.json`, `bucket/spicetify.json`, `bucket/chill.json`
 - Pattern B (CDN): `bucket/feishu.json`, `bucket/uu.json`, `bucket/leigod.json`, `bucket/baidu-netdisk.json`
 - Pattern C (Mirror): `bucket/blender-aliyun.json`
 - Pattern E (Release-service channel): `bucket/darkline.json`, `bucket/darkline-cli.json`
-- Pattern F (Non-portable setup): `bucket/darkline-np.json`
+- Pattern F (Non-portable setup): non-self-updating setup installers only (see the Pattern F notes above)
