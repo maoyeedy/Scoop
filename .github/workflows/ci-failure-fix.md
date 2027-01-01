@@ -8,8 +8,11 @@ on:
     branches: [master]
   workflow_dispatch:
 
-engine: copilot
-model-routing: false
+engine:
+  id: copilot
+  model: auto
+  model-catalog: false
+  model-routing: false
 
 permissions:
   actions: read
