@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 
 engine: copilot
-model: mai-code-2-flash
+model: auto
+model-routing: false
 
 permissions:
   actions: read
@@ -53,8 +54,9 @@ safe-outputs:
     max-patch-files: 20
   add-comment:
     max: 1
+  report-failure-as-issue: false
   threat-detection:
-    model: mai-code-2-flash
+    model: auto
     report-as-issue: false
 
 jobs:
