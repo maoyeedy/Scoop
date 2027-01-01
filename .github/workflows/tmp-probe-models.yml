@@ -1,0 +1,29 @@
+name: tmp-probe-models
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install Copilot CLI
+        run: |
+          curl -fsSL https://gh.io/copilot-install -o /tmp/install.sh
+          bash /tmp/install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          copilot --version
+      - name: Test models with Copilot CLI
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          PATH: /home/runner/.local/bin:${{ env.PATH }}
+        run: |
+          for m in gpt-6-luna gpt-5.6-luna mai-code-2-flash gpt-5.3-codex claude-haiku-4.5 gpt-4.1; do
+            echo "=== TEST $m ==="
+            out=$(timeout 120 copilot --model "$m" --no-ask-user -p "Reply with exactly: PONG" 2>&1)
+            rc=$?
+            last=$(printf '%s\n' "$out" | tail -4 | tr '\n' ' ')
+            echo "MODEL=$m RC=$rc TAIL=$last"
+          done
