@@ -33,16 +33,24 @@ jobs:
   check:
     name: Check committed hashes
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout Scoop core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ScoopInstaller/Scoop
+          path: scoop_core
       - name: Check hashes
         id: check
-        shell: pwsh
         env:
           APP_INPUT: ${{ inputs.app }}
           ALL_INPUT: ${{ inputs.all }}
         run: |
+          $env:SCOOP_HOME = "$(Convert-Path ./scoop_core)"
           $argsList = @('-NoProfile', '-File', './tools/check-fixed-hashes.ps1', '-AsJson')
           if ($env:APP_INPUT) { $argsList += @('-App', $env:APP_INPUT) }
           if ($env:ALL_INPUT -eq 'True' -or $env:ALL_INPUT -eq 'true') { $argsList += '-All' }
@@ -55,6 +63,11 @@ jobs:
           $downloadFailed = @($parsed | Where-Object Status -EQ 'DownloadFailed')
           if ($downloadFailed.Count) {
               foreach ($d in $downloadFailed) { Write-Host "::warning file=bucket/$($d.App).json::Download failed (not treated as hash tampering): $($d.Url) - $($d.Actual)" }
+              # Guard against silent pass when every URL fails to download (e.g. network broken on runner)
+              if ($downloadFailed.Count -eq $parsed.Count) {
+                  Write-Host "::error::All $($parsed.Count) downloads failed; cannot verify any hashes."
+                  exit 1
+              }
           }
           "mismatch_count=$($mismatch.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           $body = ($mismatch | ForEach-Object { "- ``$($_.App)`` - $($_.Url)`n  - expected: ``$($_.Expected)```n  - actual: ``$($_.Actual)``" }) -join "`n"
@@ -63,7 +76,6 @@ jobs:
           "EOF_MARKER" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
       - name: Open issue on hash mismatch
         if: steps.check.outputs.mismatch_count != '0'
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           MISMATCH_BODY: ${{ steps.check.outputs.body }}

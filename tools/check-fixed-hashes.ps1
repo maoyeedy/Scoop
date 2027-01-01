@@ -56,6 +56,14 @@ try {
                     Actual   = $actual
                 }
             } catch {
+                # Network/HTTP timeouts and CDN failures are warnings; script/config bugs (e.g. missing
+                # Get-UserAgent because Scoop core failed to load) must fail loudly rather than pass.
+                $inner = $_.Exception
+                while ($inner.InnerException) { $inner = $inner.InnerException }
+                $isNetwork = ($inner -is [System.Net.WebException]) -or ($inner -is [System.Net.Http.HttpRequestException]) -or ($inner -is [System.Net.Sockets.SocketException]) -or ($_.Exception -is [System.Net.WebException])
+                if (-not $isNetwork) {
+                    throw ("check-fixed-hashes internal error for {0} ({1}): {2}" -f $m.Name, $cleanUrl, $_.Exception.Message)
+                }
                 [PSCustomObject]@{
                     App      = $m.Name
                     Status   = 'DownloadFailed'
