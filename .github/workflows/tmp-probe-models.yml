@@ -1,0 +1,25 @@
+name: tmp-probe-models
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Probe models in BYOK mode (mimicking gh-aw)
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: |
+          curl -fsSL https://gh.io/copilot-install -o /tmp/install.sh
+          bash /tmp/install.sh
+          C="$HOME/.local/bin/copilot"
+          for m in auto gpt-4.1 gpt-4o gpt-4o-mini gpt-5.3-codex gpt-6-luna gpt-5.6-luna claude-haiku-4.5; do
+            for wire in completions responses; do
+              echo "=== MODEL $m WIRE $wire ==="
+              out=$(COPILOT_OFFLINE=true COPILOT_PROVIDER_TYPE=openai COPILOT_PROVIDER_BASE_URL="https://api.individual.githubcopilot.com" COPILOT_PROVIDER_WIRE_API="$wire" COPILOT_PROVIDER_MODEL_ID="$m" timeout 60 "$C" --model "$m" --no-ask-user -p "Reply with exactly: PONG" 2>&1) && rc=0 || rc=$?
+              echo "RC=$rc"
+              printf '%s\n' "$out" | head -12 | sed 's/'"${COPILOT_GITHUB_TOKEN}"'/REDACTED/g'
+            done
+          done
