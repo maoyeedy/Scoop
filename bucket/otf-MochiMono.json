@@ -35,7 +35,7 @@
         ]
     },
     "checkver": {
-        "url": "https://api.github.com/repos/Euphrosina/mochi-mono/releases?per_page=20",
+        "github": "https://api.github.com/repos/Euphrosina/mochi-mono/releases?per_page=20",
         "script": "($page | ConvertFrom-Json) | Where-Object { $_.tag_name -match \"^v?[0-9]+(\\.[0-9]+)*$\" -and $_.assets.name -contains 'MochiMono-Regular.otf' } | ForEach-Object { $_.tag_name -replace \"^v\", \"\" } | Sort-Object { [double]$_ } -Descending | Select-Object -First 1",
         "regex": "([0-9.]+)"
     },
@@ -45,4 +45,4 @@
             "https://github.com/Euphrosina/mochi-mono/releases/download/v$version/MochiMono-Bold.otf"
         ]
     }
-}
+}

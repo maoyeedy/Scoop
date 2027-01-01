@@ -1,11 +1,11 @@
 {
-    "version": "26.11.0",
+    "version": "26.11.3",
     "description": "A feature-rich dictionary lookup program",
     "homepage": "https://github.com/xiaoyifang/goldendict-ng",
     "license": "GPL-3.0-only",
-    "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/v26.11.0/GoldenDict-ng-26.11.0-Qt6.8.3-Windows.7z",
-    "hash": "d7e2dd203fa9828caf6850e5219f36b8fd7659909c1965adf68b65f393ea8e94",
-    "extract_dir": "GoldenDict-ng-26.11.0-Qt6.8.3",
+    "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/v26.11.3/GoldenDict-ng-26.11.3-Qt6.12.0-Windows.7z",
+    "hash": "fb747a6b5e2b041e1e40c1bd052fa1d28ab17ae137b222f5f550bf06f27b0d68",
+    "extract_dir": "GoldenDict-ng-26.11.3-Qt6.12.0",
     "bin": [
         [
             "GoldenDict.exe",
@@ -22,14 +22,18 @@
         "portable",
         "content"
     ],
-    "checkver": "github",
+    "checkver": {
+        "github": "https://api.github.com/repos/xiaoyifang/goldendict-ng/releases/latest",
+        "jp": "$..browser_download_url",
+        "regex": "download/v(?<version>[\\d.]+)/GoldenDict-ng-[\\d.]+-Qt(?<qt>[\\d.]+)-Windows\\.7z"
+    },
     "autoupdate": {
-        "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/v$version/GoldenDict-ng-$version-Qt6.8.3-Windows.7z",
-        "extract_dir": "GoldenDict-ng-$version-Qt6.8.3",
+        "url": "https://github.com/xiaoyifang/goldendict-ng/releases/download/v$version/GoldenDict-ng-$version-Qt$matchQt-Windows.7z",
+        "extract_dir": "GoldenDict-ng-$version-Qt$matchQt",
         "hash": {
             "mode": "json",
-            "url": "https://api.github.com/repos/xiaoyifang/goldendict-ng/releases/latest",
-            "jp": "$..assets[?(@.name=='GoldenDict-ng-$version-Qt6.8.3-Windows.7z')].digest"
+            "url": "https://api.github.com/repos/xiaoyifang/goldendict-ng/releases/tags/v$version",
+            "jp": "$..assets[?(@.name=='GoldenDict-ng-$version-Qt$matchQt-Windows.7z')].digest"
         }
     }
-}
+}

@@ -1,42 +1,42 @@
 {
-    "version": "A78",
+    "version": "0.42.0",
     "description": "Command-line tool that extracts all components of a UEFI firmware image (UEFITool NE project)",
     "homepage": "https://github.com/LongSoft/UEFITool",
     "license": "BSD-2-Clause",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/LongSoft/UEFITool/releases/download/A78/UEFIExtract_NE_A78_win64.zip",
-            "hash": "57ad98480148cb6bb0327484e12626f0f18b7c411d06b7386bbf8224f8f5764e"
+            "url": "https://github.com/LongSoft/UEFITool/releases/download/v0.42.0/UEFIExtract_0.42.0_win64.zip",
+            "hash": "c3343ca4f833bc8ea2c31d7cada9b9902d0ef7913b1e7ae310d184fe98be541c"
         },
         "32bit": {
-            "url": "https://github.com/LongSoft/UEFITool/releases/download/A78/UEFIExtract_NE_A78_win32.zip",
-            "hash": "2fdd26ebb23b756e5ebbf850efab34a018435e948b56b36cedc107eca730b59c"
+            "url": "https://github.com/LongSoft/UEFITool/releases/download/v0.42.0/UEFIExtract_0.42.0_win32.zip",
+            "hash": "b5bc80ee7056ac5ad818601ea3a385c8a5d153b5f80db54c7253833e08091963"
         }
     },
     "bin": "UEFIExtract.exe",
     "checkver": {
-        "url": "https://api.github.com/repos/LongSoft/UEFITool/releases/latest",
-        "jsonpath": "$.tag_name",
-        "regex": "(A\\d+)"
+        "github": "https://api.github.com/repos/LongSoft/UEFITool/releases/latest",
+        "jp": "$..browser_download_url",
+        "regex": "download/(?<tag>[\\w.]+)/UEFIExtract_([\\d.]+)_win64\\.zip"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/LongSoft/UEFITool/releases/download/$version/UEFIExtract_NE_$version_win64.zip",
+                "url": "https://github.com/LongSoft/UEFITool/releases/download/$matchTag/UEFIExtract_$version_win64.zip",
                 "hash": {
                     "mode": "json",
-                    "url": "https://api.github.com/repos/LongSoft/UEFITool/releases/tags/$version",
-                    "jp": "$.assets[?(@.name=='UEFIExtract_NE_$version_win64.zip')].digest"
+                    "url": "https://api.github.com/repos/LongSoft/UEFITool/releases/tags/$matchTag",
+                    "jp": "$..assets[?(@.name=='UEFIExtract_$version_win64.zip')].digest"
                 }
             },
             "32bit": {
-                "url": "https://github.com/LongSoft/UEFITool/releases/download/$version/UEFIExtract_NE_$version_win32.zip",
+                "url": "https://github.com/LongSoft/UEFITool/releases/download/$matchTag/UEFIExtract_$version_win32.zip",
                 "hash": {
                     "mode": "json",
-                    "url": "https://api.github.com/repos/LongSoft/UEFITool/releases/tags/$version",
-                    "jp": "$.assets[?(@.name=='UEFIExtract_NE_$version_win32.zip')].digest"
+                    "url": "https://api.github.com/repos/LongSoft/UEFITool/releases/tags/$matchTag",
+                    "jp": "$..assets[?(@.name=='UEFIExtract_$version_win32.zip')].digest"
                 }
             }
         }
     }
-}
+}

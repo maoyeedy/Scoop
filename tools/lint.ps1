@@ -129,8 +129,24 @@ $results = foreach ($m in Get-BucketManifest $App $Dir) {
         if ($json.checkver -eq 'github' -and $json.homepage -notmatch '^https://github\.com/[^/]+/[^/]+/?$') {
             & $issue error github-homepage "checkver 'github' needs homepage https://github.com/owner/repo, got $($json.homepage)"
         }
-        if ($json.checkver.script -and !$json.checkver.url) {
-            & $issue warn script-no-url 'checkver.script without checkver.url: the script only runs if the homepage downloads'
+        if ($json.checkver.script -and !$json.checkver.url -and !$json.checkver.github) {
+            & $issue warn script-no-url 'checkver.script without checkver.url or checkver.github: the script only runs if the homepage downloads'
+        }
+        if ($json.checkver.url -match '^https://api\.github\.com/') {
+            & $issue warn checkver-github-api-url "checkver.url '$($json.checkver.url)' goes to api.github.com without auth (60 req/hr); use checkver.github instead (attaches GitHub token)"
+        }
+        if ($json.autoupdate) {
+            $hashConfigs = @()
+            if ($json.autoupdate.hash) { $hashConfigs += $json.autoupdate.hash }
+            foreach ($archNode in @($json.autoupdate.architecture.PSObject.Properties.Value)) {
+                if ($archNode.hash) { $hashConfigs += $archNode.hash }
+            }
+            foreach ($hc in $hashConfigs) {
+                $isJsonMode = ($hc.mode -eq 'json') -or $hc.jp -or $hc.jsonpath
+                if (!$isJsonMode -and $hc.url -match '^https://api\.github\.com/') {
+                    & $issue warn hash-github-api-unauth "autoupdate.hash.url '$($hc.url)' in non-json mode fetches api.github.com without auth; use mode 'json' with jp or a github.com URL"
+                }
+            }
         }
         $regex = if ($json.checkver.re) { $json.checkver.re } elseif ($json.checkver.regex) { $json.checkver.regex }
         if ($regex) {
