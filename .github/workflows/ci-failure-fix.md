@@ -179,7 +179,7 @@ steps:
       fi
       echo "SCOOP_HOME=$scoop_dir" >> "$GITHUB_ENV"
       echo "SCOOP_CACHE=/tmp/gh-aw/agent/scoop-cache" >> "$GITHUB_ENV"
-      "$pwsh_dir/pwsh" -NoProfile -Command "Write-Host 'pwsh ready'"
+      pwsh -NoProfile -Command "Write-Host 'pwsh ready'"
 ---
 
 # Excavator Checkver Auto-Fix
