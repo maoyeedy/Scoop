@@ -1,12 +1,12 @@
 {
-    "version": "1.10.3",
+    "version": "1.10.6",
     "description": "Darkline: a free, native PDF reader and editor",
     "homepage": "https://anoma.ly/darkline",
     "license": {
         "identifier": "Freeware"
     },
-    "url": "https://github.com/anomalyco/darkline/releases/download/v1.10.3/darkline-setup-1.10.3-windows-x64.exe#/setup.exe",
-    "hash": "ec534628369f998ef3c1ea46cc5da3a0991f0ed105ec166469a07d288aa0f781",
+    "url": "https://github.com/anomalyco/darkline/releases/download/v1.10.6/darkline-setup-1.10.6-windows-x64.exe#/setup.exe",
+    "hash": "c878cb8478604d5af4a9a25e1a8ae52e654918b00ee6904fa7e26991b746335a",
     "installer": {
         "script": [
             "$root = Join-Path $env:LOCALAPPDATA 'Programs\\Darkline'",
