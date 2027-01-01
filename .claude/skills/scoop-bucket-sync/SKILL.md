@@ -26,7 +26,7 @@ These leftovers are expected and must not be "fixed":
 | `.github/workflows/ci.yml` | Only the `offline-audit` job (pwsh, `tools/lint.ps1`, `tools/lint.ps1 -RepoStyle`, `tools/checkautoupdate.ps1`); upstream's Pester `test` matrix is removed. Still pin action SHAs when syncing. |
 | `.gitattributes` | Adds `.githooks/* text eol=lf` and `*.sh text eol=lf` on top of `* text=auto eol=crlf` so local bash git hooks run on Windows. |
 | `.github/workflows/pull_request.yml` (`permissions.issues: write`) | The PR Handler labels PRs via the GitHub Issues labels API; `pull-requests: write` alone returns 403 on label calls. Keep `issues: write` on top of template changes. |
-| `.github/workflows/excavator.yml` (`Differs` only by `concurrency` and `Disable IPv6` step) | Add `concurrency` lock and `Disable IPv6` step onto upstream's updated `excavator.yml` rather than replacing wholesale. |
+| `.github/workflows/excavator.yml` (`Differs` by `concurrency`, `permissions.issues: write`, `Disable IPv6` and `Report silent checkver failures` steps) | Keep our concurrency lock, IPv6 disable step and silent-failure health check (Excavator/checkver exits 0 on failed hashes); merge template changes to the Excavate step underneath them. | Add `concurrency` lock and `Disable IPv6` step onto upstream's updated `excavator.yml` rather than replacing wholesale. |
 | `check-fixed-hashes.yml` | Repo-only monthly check of hashes for manifests without `autoupdate` (calls `tools/check-fixed-hashes.ps1`); template has no counterpart. |
 | `.gitignore`, `README.md` | Bucket-specific content. |
 | no `bucket/app-name.json.template` | `scoop-add` covers manifest creation. |

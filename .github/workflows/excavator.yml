@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: excavator
@@ -17,11 +18,13 @@ jobs:
   excavate:
     name: Excavate
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Disable IPv6
-        shell: pwsh
         run: |
           # Force IPv4: several CDN/mirror sources time out over GitHub runner IPv6 routes.
           Get-NetAdapterBinding -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue | Where-Object Enabled | Disable-NetAdapterBinding
@@ -29,3 +32,59 @@ jobs:
         uses: ScoopInstaller/GithubActions@5bceeda181721d9d10a18fdcc3ddca6f33467ae6 # v3.0.0
         env:
           SKIP_UPDATED: 1
+      - name: Report silent checkver failures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Pull any commits Excavator just pushed so tools/ and bucket/ match what was checked.
+          git pull --ff-only origin master
+          $env:SCOOP_HOME = Join-Path $env:USERPROFILE 'scoop'
+          if (!(Test-Path "$env:SCOOP_HOME\lib\core.ps1")) {
+              $scoopPrefix = (scoop prefix scoop 2>$null)
+              if ($scoopPrefix -and (Test-Path $scoopPrefix)) { $env:SCOOP_HOME = $scoopPrefix }
+          }
+          $env:SCOOP_GH_TOKEN = $env:GH_TOKEN
+          $env:GITHUB_TOKEN = $env:GH_TOKEN
+          $out = pwsh -NoProfile -File ./tools/check-excavator-health.ps1 -AsJson 2>&1
+          $exit = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          $jsonLines = @($out | Where-Object { "$_".Trim().StartsWith('[') -or "$_".Trim().StartsWith('{') })
+          $failures = @()
+          if ($jsonLines.Count) {
+              try { $failures = @($jsonLines[-1] | ConvertFrom-Json) } catch { $exit = 2 }
+          }
+          $summaryPath = $env:GITHUB_STEP_SUMMARY
+          if ($exit -eq 0 -and $failures.Count -eq 0) {
+              '## Checkver health: all manifests OK' | Out-File -FilePath $summaryPath -Append
+          } else {
+              "## Checkver health: $($failures.Count) manifest(s) failing (exit $exit)" | Out-File -FilePath $summaryPath -Append
+              foreach ($f in $failures) {
+                  "- **$($f.App)**: $($f.Error)" | Out-File -FilePath $summaryPath -Append
+                  Write-Host "::error title=Excavator silent failure ($($f.App))::$($f.Error)"
+              }
+          }
+
+          $title = 'Excavator checkver failures'
+          $existing = gh issue list --repo "$env:GITHUB_REPOSITORY" --state open --limit 20 --search $title --json number,title,body | ConvertFrom-Json | Where-Object { $_.title -eq $title } | Select-Object -First 1
+          if ($failures.Count -gt 0 -or $exit -ne 0) {
+              $lines = $failures | ForEach-Object { "- ``$($_.App)`` -- $($_.Error)" }
+              $fpSource = ($failures | ForEach-Object { "$($_.App):$($_.Error)" }) -join "`n"
+              $sha = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($fpSource))
+              $fp = ([BitConverter]::ToString($sha) -replace '-', '').Substring(0, 16).ToLower()
+              $body = "Excavator finished, but the follow-up checkver run detected manifest errors (checkver/autoupdate failures exit 0 by default).`n`n" + ($lines -join "`n") + "`n`nRun: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`n`n<!-- health-fingerprint: $fp -->"
+              if (!$existing) {
+                  $bodyFile = Join-Path $env:RUNNER_TEMP 'excavator-health.md'
+                  Set-Content -Path $bodyFile -Value $body -Encoding utf8
+                  gh issue create --repo "$env:GITHUB_REPOSITORY" --title $title --body-file $bodyFile
+              } elseif ($existing.body -notlike "*health-fingerprint: $fp*") {
+                  $bodyFile = Join-Path $env:RUNNER_TEMP 'excavator-health.md'
+                  Set-Content -Path $bodyFile -Value ($body + "`n`nUpdated: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID") -Encoding utf8
+                  gh issue comment $existing.number --repo "$env:GITHUB_REPOSITORY" --body-file $bodyFile
+                  gh issue edit $existing.number --repo "$env:GITHUB_REPOSITORY" --body $body | Out-Null
+              }
+              exit 1
+          } elseif ($existing) {
+              gh issue comment $existing.number --repo "$env:GITHUB_REPOSITORY" --body "All checkver checks passed again: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+              gh issue close $existing.number --repo "$env:GITHUB_REPOSITORY"
+          }
