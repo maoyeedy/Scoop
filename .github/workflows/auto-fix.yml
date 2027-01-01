@@ -194,7 +194,8 @@ jobs:
           tail -30 "$RUNNER_TEMP/pi-out.log" || true
 
           kilo_status=$(jq -r '.status // "missing"' autofix-outcome.json 2>/dev/null || echo missing)
-          if [ "$kilo_status" = "fixed" ] && git branch --show-current | grep -q '^autofix/'; then
+          cur_branch=$(git branch --show-current)
+          if [ "$kilo_status" = "fixed" ] && [[ "$cur_branch" == autofix/* ]]; then
             echo "Kilo produced a committed fix branch."
           else
             echo "=== Attempt 2: Fallback to Copilot CLI (model auto) ==="
