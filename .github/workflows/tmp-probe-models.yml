@@ -1,0 +1,58 @@
+name: tmp-probe-models
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exchange token and probe models
+        env:
+          PAT: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request
+
+          pat = os.environ["PAT"]
+          req = urllib.request.Request(
+              "https://api.github.com/copilot_internal/v2/token",
+              headers={"Authorization": f"token {pat}", "Accept": "application/json",
+                       "User-Agent": "GitHubCopilotChat/0.26.7"}
+          )
+          try:
+              with urllib.request.urlopen(req) as r:
+                  tok_data = json.loads(r.read())
+          except urllib.error.HTTPError as e:
+              print("Token exchange failed HTTP", e.code)
+              raise SystemExit(0)
+          ctoken = tok_data.get("token", "")
+          base = tok_data.get("endpoints", {}).get("api", "https://api.individual.githubcopilot.com")
+          print("Token exchange OK, api base host:", base.split("//")[-1])
+
+          candidates = ["mai-code-2-flash", "gpt-5.3-codex", "gpt-5.6-luna", "gpt-6-luna",
+                        "claude-haiku-4.5", "gpt-4.1", "gpt-4o"]
+          for m in candidates:
+              for ep in ["/responses", "/chat/completions"]:
+                  if ep == "/responses":
+                      body = json.dumps({"model": m, "input": "Reply with OK", "stream": False, "max_output_tokens": 16}).encode()
+                  else:
+                      body = json.dumps({"model": m, "messages": [{"role": "user", "content": "Reply with OK"}], "stream": False, "max_tokens": 16}).encode()
+                  r2 = urllib.request.Request(base + ep, data=body, method="POST", headers={
+                      "Authorization": f"Bearer {ctoken}",
+                      "Content-Type": "application/json",
+                      "Copilot-Integration-Id": "vscode-chat",
+                      "Editor-Version": "vscode/1.100.0",
+                      "User-Agent": "GitHubCopilotChat/0.26.7",
+                      "X-Initiator": "agent",
+                  })
+                  try:
+                      with urllib.request.urlopen(r2, timeout=30) as resp:
+                          txt = resp.read().decode()[:100].replace("\n", " ")
+                          print(f"{m} {ep} -> {resp.status} {txt}")
+                  except urllib.error.HTTPError as e:
+                      msg = e.read().decode()[:180].replace("\n", " ")
+                      print(f"{m} {ep} -> HTTP {e.code} {msg}")
+                  except Exception as e:
+                      print(f"{m} {ep} -> EXC {type(e).__name__}")
+          PY
