@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Bucket-local pre-push: full offline checks across the whole bucket, plus actionlint when present.
+set -u
+
+if ! command -v pwsh >/dev/null 2>&1; then
+    echo "pre-push: pwsh not found; skipping offline bucket checks" >&2
+    exit 0
+fi
+
+echo "pre-push: full offline lint, repo-style, and checkautoupdate"
+pwsh -NoProfile -Command '
+& ./tools/lint.ps1 -RepoStyle
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& ./tools/lint.ps1
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& ./tools/checkautoupdate.ps1
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+'
+rc=$?
+if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+
+if command -v actionlint >/dev/null 2>&1; then
+    if ls .github/workflows/*.yml >/dev/null 2>&1; then
+        actionlint .github/workflows/*.yml || exit $?
+    fi
+fi
+
+exit 0

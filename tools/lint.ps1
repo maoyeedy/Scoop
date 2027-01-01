@@ -11,8 +11,67 @@
 #Requires -Version 7
 param(
     [String] $App = '*',
-    [String] $Dir
+    [String] $Dir,
+    [Switch] $RepoStyle
 )
+
+if ($RepoStyle) {
+    # Replaces the style checks from the retired upstream Pester suite (Scoop-00File.Tests.ps1):
+    # CRLF (except .sh, .githooks and .yml/.yaml), no BOM, trailing newline, no trailing whitespace, no leading tabs.
+    $root = Split-Path -Parent $PSScriptRoot
+    $issues = @()
+    $tracked = @(git -C $root ls-files --cached --others --exclude-standard)
+    $files = foreach ($relPath in $tracked) {
+        $full = Join-Path $root $relPath
+        if ((Test-Path -LiteralPath $full -PathType Leaf) -and [System.IO.Path]::GetExtension($relPath) -notin '.exe', '.zip', '.dll', '.png', '.jpg') {
+            Get-Item -LiteralPath $full
+        }
+    }
+    foreach ($file in $files) {
+        $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+        if ($bytes.Length -eq 0) { continue }
+        $text = [System.IO.File]::ReadAllText($file.FullName)
+        $rel = $file.FullName.Substring($root.Length + 1)
+        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+            $issues += [PSCustomObject]@{ File = $rel; Rule = 'bom'; Detail = 'UTF-8 BOM is not allowed' }
+        }
+        if (-not $text.EndsWith("`n")) {
+            $issues += [PSCustomObject]@{ File = $rel; Rule = 'eof-newline'; Detail = 'file does not end with a newline' }
+        }
+        $lfOnly = $rel -match '\.sh$' -or $rel -like '.githooks\*'
+        $yaml = $file.Extension -in '.yml', '.yaml'
+        if (!$lfOnly -and $text -replace '\r\n', '' -match "[\r\n]") {
+            if (!$yaml -and $text -match '(?<!\r)\n') {
+                $issues += [PSCustomObject]@{ File = $rel; Rule = 'crlf'; Detail = 'non-CRLF line endings (use CRLF or run bin/formatjson.ps1)' }
+            }
+        }
+        if ($lfOnly -and $text -match '\r\n') {
+            $issues += [PSCustomObject]@{ File = $rel; Rule = 'lf-only'; Detail = 'shell hook / .sh must stay LF so bash can execute it on Windows' }
+        }
+        $lineNo = 0
+        foreach ($line in $text.Split("`n")) {
+            $line = $line.TrimEnd([char]13)
+            $lineNo++
+            if ($line -match '\s+$' -and $line -ne '') {
+                $issues += [PSCustomObject]@{ File = $rel; Rule = 'trailing-space'; Detail = "line $lineNo has trailing whitespace" }
+            }
+            if ($file.Name -notmatch 'makefile' -and $line -match '^\s*\t') {
+                $issues += [PSCustomObject]@{ File = $rel; Rule = 'leading-tab'; Detail = "line $lineNo starts with a tab" }
+            }
+        }
+        if ($file.Extension -eq '.ps1') {
+            $tokens = $null; $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count) {
+                $issues += [PSCustomObject]@{ File = $rel; Rule = 'ps-syntax'; Detail = $parseErrors[0].Message }
+            }
+        }
+    }
+    $issues
+    Write-Host "repo-style: $($files.Count) files, $(@($issues).Count) issues"
+    exit [int][bool]@($issues).Count
+}
+
 . "$PSScriptRoot\common.ps1"
 if (!$Dir) { $Dir = $BucketDir }
 

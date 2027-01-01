@@ -15,23 +15,25 @@ pwsh -NoProfile -File .claude/skills/scoop-bucket-sync/scripts/template-drift.ps
 
 It refreshes a shallow clone in the platform temp directory at `opencode/scoop-template`, prints the template's HEAD commit, then lists template files that are `Missing` or `Differs` here plus repo files the template lacks (`Extra`), then a unified diff per differing file. It compares tracked files only, so untracked scratch such as `repomix-output.xml` stays out of the report, and `bucket/`/`deprecated/` are excluded as ours. Read the template HEAD commit subject too: it states upstream's current policy (for example `ci: use pinned actions`), which explains why a given diff exists.
 
-Keep committed helpers in PowerShell: Scoop's Pester style test requires CRLF in every non-YAML file, and a bash script with CRLF breaks subtly (the drift filter stops matching and leaks `bucket/` lines), so a `.sh` helper cannot satisfy both.
+Keep committed PowerShell helpers CRLF: `tools/lint.ps1 -RepoStyle` checks tracked files for CRLF/style, with `.githooks/*` and `.sh` held to LF so bash can run them.
 
 These leftovers are expected and must not be "fixed":
 
 | Difference | Why it is ours |
 |---|---|
 | `bin/auto-pr.ps1` | Holds `Maoyeedy/Scoop:master` instead of the `<username>/<bucketname>` placeholder. Default branch is `master`, not `main`. |
-| `Scoop-Bucket.Tests.ps1` | Passes `-BucketPath $PSScriptRoot`; scoop core's `test/Import-Bucket-Tests.ps1` declares that parameter with the same default, so it is compatible. Keep. |
+| `bin/test.ps1`, `Scoop-Bucket.Tests.ps1` (both `Missing`) | Retired upstream Pester runner (schema + CRLF/BOM/whitespace style checks via Pester/BuildHelpers). Replaced by `tools/lint.ps1` (schema + manifest pitfalls + `font-registry-suffix` + `script-syntax`) and `tools/lint.ps1 -RepoStyle` (formatting), run by CI `offline-audit` and `.githooks/pre-push`. |
+| `.github/workflows/ci.yml` | Only the `offline-audit` job (pwsh, `tools/lint.ps1`, `tools/lint.ps1 -RepoStyle`, `tools/checkautoupdate.ps1`); upstream's Pester `test` matrix is removed. Still pin action SHAs when syncing. |
+| `.gitattributes` | Adds `.githooks/* text eol=lf` and `*.sh text eol=lf` on top of `* text=auto eol=crlf` so local bash git hooks run on Windows. |
 | `.gitignore`, `README.md` | Bucket-specific content. |
 | no `bucket/app-name.json.template` | `scoop-add` covers manifest creation. |
 | no `deprecated/.gitkeep` | The directory has real manifests. |
 | no `.vscode/` | Editor settings deleted deliberately (`8597895`); the template's extension recommendations and PowerShell formatting settings are not wanted here. |
 | extra `docs/`, `CLAUDE.md`, `.claude/`, `tools/`, `repomix-output.xml` | Repo-local. `tools/` holds this bucket's own maintenance scripts, kept out of `bin/` so `bin/` stays a pure template copy. `repomix-output.xml` is gitignored; "Only in" is not drift. `deprecated/scripts/` is excluded with `deprecated/`. |
 
-A difference earns a row here only if it carries a repo-specific value or guards a failure the template cannot catch for this bucket; otherwise take the template. An Excavator guard against `"hash": ""` was considered and rejected: the schema test in `bin/test.ps1` already fails on it, so the drift would buy nothing.
+A difference earns a row here only if it carries a repo-specific value or guards a failure the template cannot catch for this bucket; otherwise take the template. An Excavator guard against `"hash": ""` was considered and rejected: `tools/lint.ps1` (`hash-missing`) already fails on it, so the drift would buy nothing.
 
-Everything else that differs is drift. Never add a file to `bin/`; a new helper goes in `tools/`. `bin/checkver.ps1`, `checkhashes.ps1`, `checkurls.ps1`, `formatjson.ps1` and `missing-checkver.ps1` are 4-line wrappers around `$SCOOP_HOME/bin/`; `auto-pr.ps1` and `test.ps1` (a Pester runner) are longer. When a wrapper differs, copy the template file rather than editing it.
+Everything else that differs is drift. Never add a file to `bin/`; a new helper goes in `tools/`. `bin/checkver.ps1`, `checkhashes.ps1`, `checkurls.ps1`, `formatjson.ps1` and `missing-checkver.ps1` are 4-line wrappers around `$SCOOP_HOME/bin/`; `auto-pr.ps1` is longer. When a wrapper differs, copy the template file rather than editing it.
 
 ## 2. Classify
 

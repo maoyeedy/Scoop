@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Bucket-local pre-commit: check staged manifests (offline) and repo formatting of staged files.
+set -u
+
+if ! command -v pwsh >/dev/null 2>&1; then
+    echo "pre-commit: pwsh not found; skipping offline manifest checks" >&2
+    exit 0
+fi
+
+# Staged manifests (Added, Copied, Modified), excluding deletions.
+mapfile -t staged_manifests < <(git diff --cached --name-only --diff-filter=ACMR -- 'bucket/*.json' | sed 's|^bucket/||; s|\.json$||')
+if [ "${#staged_manifests[@]}" -gt 0 ] && [ -n "${staged_manifests[0]}" ]; then
+    echo "pre-commit: linting staged manifests (${#staged_manifests[@]})"
+    apps=""
+    for app in "${staged_manifests[@]}"; do
+        apps="$apps $app"
+    done
+    for app in $apps; do
+        pwsh -NoProfile -File tools/lint.ps1 "$app"
+        rc=$?
+        if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+        pwsh -NoProfile -File tools/checkautoupdate.ps1 "$app"
+        rc=$?
+        if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+    done
+fi
+
+# Repo style (CRLF/BOM/newline/whitespace) on tracked files; runs in ~1s, offline.
+pwsh -NoProfile -File tools/lint.ps1 -RepoStyle
+exit $?

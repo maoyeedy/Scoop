@@ -39,11 +39,13 @@ pwsh -NoProfile -File tools/provehash.ps1 <app>
 
 For non-CLI or script-only changes (fonts, registry), also run `scoop uninstall <app>` then `scoop install <bucket>/<app>` and confirm files and registry entries exist after install and are gone after uninstall (`scoop install` alone skips already-installed apps).
 
-Run `pwsh -NoProfile -File bin/test.ps1` for the full Pester suite when BuildHelpers and Pester are available.
+Run `pwsh -NoProfile -File tools/lint.ps1 -RepoStyle` for repository formatting checks (CRLF, no BOM, trailing whitespace, final newline, PowerShell syntax; `.sh` and `.githooks/*` stay LF).
+
+Local git hooks live in `.githooks/`; enable them per clone with `git config core.hooksPath .githooks` (enabled on this checkout). `pre-commit` lints staged manifests and repo style; `pre-push` runs full offline lint, repo-style, `checkautoupdate`, and `actionlint` when installed. CI runs the same offline checks in `.github/workflows/ci.yml` (`offline-audit`). The upstream Pester suite (`bin/test.ps1` / `Scoop-Bucket.Tests.ps1`) was retired; its schema and style checks are covered by `tools/lint.ps1`.
 
 ## Manifest Patterns
 
-See `docs/scoop-manifest-reference.md` for the full schema, `docs/fonts-and-batch.md` for font manifests and batch URL/versioning patterns, and `/scoop-add` for the manifest workflow.
+See `docs/scoop-manifest-reference.md` for the full schema and general multi-source/autoupdate traps, `docs/fonts.md` for font manifests, and `/scoop-add` for the manifest workflow.
 
 - GitHub release: `fetch.json`, `toasty.json`, `spicetify.json`; `spicetify.json` uses the object form for `checkver`.
 - CDN + named captures: `feishu.json`, `uu.json`, `leigod.json`; `$matchXxx` replays non-version tokens.
