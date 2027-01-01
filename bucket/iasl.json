@@ -28,4 +28,4 @@
             "jp": "$.assets[?(@.name=='iasl-win-$version.zip')].digest"
         }
     }
-}
+}

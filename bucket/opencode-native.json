@@ -22,4 +22,4 @@
             "find": "([a-fA-F0-9]{64})\\s+\\S*x86_64-pc-windows-msvc\\.tar\\.gz"
         }
     }
-}
+}

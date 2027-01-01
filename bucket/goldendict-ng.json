@@ -36,4 +36,4 @@
             "jp": "$..assets[?(@.name=='GoldenDict-ng-$version-Qt$matchQt-Windows.7z')].digest"
         }
     }
-}
+}

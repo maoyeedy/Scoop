@@ -16,4 +16,4 @@
     },
     "bin": "UEFIFind.exe",
     "notes": "UEFIFind was merged into UEFIExtract in v0.42.0; this manifest stays on 0.40.0, the last release with UEFIFind.exe.\nFor new versions install uefiextract instead, e.g.:\n  UEFIFind image.bin body list PATTERN  ->  UEFIExtract image.bin find body PATTERN\n  UEFIFind image.bin all count PATTERN   ->  UEFIExtract image.bin find all PATTERN --count\nFull command mapping: https://github.com/LongSoft/UEFITool#searching-images-from-the-command-line"
-}
+}
