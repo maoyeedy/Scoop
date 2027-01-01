@@ -38,6 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           noop() {
+            echo "Skip: $1"
             echo "Skip: $1" >> "$GITHUB_STEP_SUMMARY"
             echo "has_work=false" >> "$GITHUB_OUTPUT"
             exit 0
