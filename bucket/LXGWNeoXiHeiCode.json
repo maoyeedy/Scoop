@@ -1,0 +1,45 @@
+{
+    "version": "26.11.10",
+    "description": "LXGW Neo XiHei Code - Monospace programming version of LXGW Neo XiHei (Migu 1M + Neo XiHei)",
+    "homepage": "https://github.com/lxgw/NeoXiHei-Code",
+    "license": "IPA-1.0",
+    "##": "Upstream repository lxgw/NeoXiHei-Code is archived and read-only; releases use date tags without a 'v' prefix (e.g. 26.11.10). checkver matches date-style tags only.",
+    "url": "https://github.com/lxgw/NeoXiHei-Code/releases/download/26.11.10/NeoXiHeiCode-Regular.ttf",
+    "hash": "6ec0f7c6f47ab50f49c3cf5ba41db28e949166f2e69d6896e6f9485bef51ad1a",
+    "installer": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "New-Item $fontInstallDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null",
+            "if (-not $global) {",
+            "    $acl = Get-Acl $fontInstallDir",
+            "    foreach ($sid in @('S-1-15-2-1', 'S-1-15-2-2')) {",
+            "        $acl.SetAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule([System.Security.Principal.SecurityIdentifier]::new($sid), 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))",
+            "    }",
+            "    Set-Acl -Path $fontInstallDir -AclObject $acl",
+            "}",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    $value = if ($global) { $_.Name } else { \"$fontInstallDir\\$($_.Name)\" }",
+            "    New-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Value $value -Force | Out-Null",
+            "    Copy-Item -LiteralPath $_.FullName -Destination $fontInstallDir -Force",
+            "}"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "$fontInstallDir = if ($global) { \"$env:windir\\Fonts\" } else { \"$env:LOCALAPPDATA\\Microsoft\\Windows\\Fonts\" }",
+            "$registryKey = \"$(if ($global) { 'HKLM' } else { 'HKCU' }):\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\"",
+            "Get-ChildItem $dir -Filter '*.ttf' | ForEach-Object {",
+            "    Remove-ItemProperty -Path $registryKey -Name $_.Name.Replace($_.Extension, ' (TrueType)') -Force -ErrorAction SilentlyContinue",
+            "    Remove-Item \"$fontInstallDir\\$($_.Name)\" -Force -ErrorAction SilentlyContinue",
+            "}"
+        ]
+    },
+    "checkver": {
+        "url": "https://github.com/lxgw/NeoXiHei-Code/releases",
+        "regex": "/releases/tag/([0-9]{2}\\.[0-9]{2}\\.[0-9]+)"
+    },
+    "autoupdate": {
+        "url": "https://github.com/lxgw/NeoXiHei-Code/releases/download/$version/NeoXiHeiCode-Regular.ttf"
+    }
+}
