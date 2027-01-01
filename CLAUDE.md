@@ -52,6 +52,6 @@ See `docs/scoop-manifest-reference.md` for the full schema and general multi-sou
 - GitHub release: `fetch.json`, `toasty.json`, `spicetify.json`; `spicetify.json` uses the object form for `checkver`.
 - CDN + named captures: `feishu.json`, `uu.json`, `leigod.json`; `$matchXxx` replays non-version tokens.
 - Release-service channel JSON: `darkline.json`; use JSONPath version and hash with stable redirect URLs.
-- Non-portable setup: use a stable per-user install root and let setup register shortcut, PATH, and PDF Open with (note: installers that self-update in place fight Scoop over ownership -- prefer leaving those to their own installer).
+- Non-portable setup: only package `-np` wrappers that add real containment (suppress auto-start/auto-update, isolate state, e.g. `leigod.json`); skip installers that already self-update cleanly (let users run upstream setup directly).
 - Mirror/derived URL: `blender-aliyun.json`; version from official source, download from mirror.
 - Per-user fonts and vendor zips without version feeds: `otf-NotoSansMonoCJKsc.json`, `HarmonyOS-Sans-SC.json` (fixed SHA256 plus `##` reason), `otf-MochiMonoNF.json` (per-asset branch checkver), `Source-Serif-4.json` and `Schibsted-Grotesk.json` (anchored `extract_dir` + `pre_install` subset).

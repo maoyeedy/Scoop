@@ -138,7 +138,7 @@ Based on what you found, pick one:
 - When setup registers the Start menu shortcut, CLI PATH, or PDF handler, avoid duplicating them in the manifest.
 - Windows default-app changes require the system UI; never edit `UserChoice` directly.
 - Keep installer and uninstaller scripts PowerShell 5.1-compatible and check process exit codes.
-- Note: do not package installers that self-update in place (e.g. `darkline-np.json` was removed for this) — Scoop and the app's own updater will fight over the install.
+- Gate (before writing): reject a wrapper `-np` manifest when upstream setup already installs cleanly and self-updates (e.g. Darkline/Hex `darkline-np.json`, which was removed for this) -- telling the user to run upstream setup directly keeps one update owner. Add one only when the manifest does real containment work upstream setup will not do, such as suppressing auto-start/auto-update, isolating registry/services, or cleaning leftover state (e.g. `bucket/leigod.json`).
 
 ### Pattern G — Per-user font (TTF/OTF/TTC)
 
