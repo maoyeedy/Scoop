@@ -9,7 +9,6 @@ on:
   workflow_dispatch:
 
 engine: copilot
-model: auto
 model-routing: false
 
 permissions:
