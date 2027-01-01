@@ -20,10 +20,9 @@ jobs:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
           PATH: /home/runner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
-          for m in gpt-6-luna gpt-5.6-luna mai-code-2-flash gpt-5.3-codex claude-haiku-4.5 gpt-4.1; do
+          for m in auto gpt-6-luna; do
             echo "=== TEST $m ==="
-            out=$(timeout 120 copilot --model "$m" --no-ask-user -p "Reply with exactly: PONG" 2>&1)
-            rc=$?
+            out=$(timeout 120 copilot --model "$m" --no-ask-user -p "Reply with exactly: PONG" 2>&1) && rc=0 || rc=$?
             last=$(printf '%s\n' "$out" | tail -4 | tr '\n' ' ')
             echo "MODEL=$m RC=$rc TAIL=$last"
           done
